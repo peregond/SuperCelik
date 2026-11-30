@@ -293,6 +293,10 @@ object HealthPrintSpec {
     private const val LEFT = 39.4f
     private const val VALUE_X = 220f
     private const val ROW_PITCH = 13.2f
+    /** Content ends above this baseline; the note starts at 806. */
+    const val CONTENT_BOTTOM = 797f
+    /** Tried in this order until the rows fit. The smallest keeps the rows above the note's 7.5 pt (drawn grey). */
+    private val SCALES = floatArrayOf(1f, 0.95f, 0.9f, 0.85f, 0.82f, 0.8f, 0.78f)
 
     /** Word wrap by character count (the same on every platform); a word longer than the line is cut. */
     fun wrap(s: String, width: Int): List<String> {
@@ -309,28 +313,38 @@ object HealthPrintSpec {
     }
 
     fun build(h: HealthData, includeJmbg: Boolean, note: String, label: (String) -> String): List<HealthPrintItem> {
+        var r: List<HealthPrintItem> = emptyList()
+        for (scale in SCALES) {
+            r = body(h, includeJmbg, scale, label)
+            if (r.filter { it.thickness == 0f }.maxOf { it.b } <= CONTENT_BOTTOM) break
+        }
+        return r + wrap("$DISCLAIMER $note", 125).take(4).mapIndexed { i, s -> HealthPrintItem(s, 41.5f, 806f + 9f * i, 7.5f) }
+    }
+
+    /** Everything but the note, with the rows scaled by k (smaller type also fits more characters on a line). */
+    private fun body(h: HealthData, includeJmbg: Boolean, k: Float, label: (String) -> String): List<HealthPrintItem> {
         val r = ArrayList<HealthPrintItem>()
-        fun text(s: String, x: Float, b: Float, size: Float = 9.8f, bold: Boolean = false, underline: Boolean = false) {
+        fun text(s: String, x: Float, b: Float, size: Float, bold: Boolean = false, underline: Boolean = false) {
             if (s.isNotEmpty()) r.add(HealthPrintItem(s, x, b, size, bold = bold, underline = underline))
         }
         text(TITLE, LEFT, 62f, 16f, bold = true)
         r.add(HealthPrintItem(x = LEFT, b = 74f, width = 506.7f, thickness = 2f))
-        text(h.fullName, LEFT, 98f, 13f, bold = true)
-        var y = 128f
+        var y = 98f
+        for (s in wrap(h.fullName, 48)) { text(s, LEFT, y, 13f, bold = true); y += 16f }
+        y += 14f
         for ((title, rows) in HealthRows.sections(h, includeJmbg)) {
             if (rows.isEmpty()) continue
-            text(label(title), LEFT, y, 12f, underline = true)
-            y += 18f
+            text(label(title), LEFT, y, 12f * k, underline = true)
+            y += 18f * k
             for ((key, value) in rows) {
-                val names = wrap(label(key), 30)
-                val values = wrap(if (key == "hPermanent") "Da" else value, 46)
-                names.forEachIndexed { i, s -> text(s, LEFT, y + ROW_PITCH * i) }
-                values.forEachIndexed { i, s -> text(s, VALUE_X, y + ROW_PITCH * i, bold = true) }
-                y += ROW_PITCH * maxOf(1, names.size, values.size)
+                val names = wrap(label(key), (30 / k).toInt())
+                val values = wrap(if (key == "hPermanent") "Da" else value, (46 / k).toInt())
+                names.forEachIndexed { i, s -> text(s, LEFT, y + ROW_PITCH * k * i, 9.8f * k) }
+                values.forEachIndexed { i, s -> text(s, VALUE_X, y + ROW_PITCH * k * i, 9.8f * k, bold = true) }
+                y += ROW_PITCH * k * maxOf(1, names.size, values.size)
             }
-            y += 12f
+            y += 12f * k
         }
-        wrap("$DISCLAIMER $note", 125).take(4).forEachIndexed { i, s -> text(s, 41.5f, 806f + 9f * i, 7.5f) }
         return r
     }
 }

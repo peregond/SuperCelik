@@ -150,8 +150,27 @@ public class HealthPrintTests
         Assert.Contains(all, x => x.Text == h.PersonalNumber);
         var without = HealthPrintSpec.Build(h, false);
         Assert.DoesNotContain(without, x => x.Text == h.PersonalNumber || x.Text == h.CarrierPersonalNumber);
-        Assert.True(all.Where(x => x.Size > 8).Max(x => x.B) < 797);
+        Assert.True(all.Where(x => x.Size > 7.5).Max(x => x.B) < 797);
         Assert.Contains(all, x => x.Text == "Osigurano lice");
+    }
+
+    /// Every text field at the longest length of docs/health-card-protocol.md (UTF-16 bytes / 2).
+    [Fact]
+    public void LongestValuesStayAboveTheNoteAndNothingIsLost()
+    {
+        static string Words(int n) => string.Concat(Enumerable.Repeat("ABCDEFGH ", n / 9 + 1)).Substring(0, n).Trim();
+        var h = HealthRows.Demo();
+        h.Surname = Words(50); h.GivenName = Words(50); h.ParentName = Words(50); h.InsurerName = Words(49);
+        h.Street = Words(50); h.HouseNumber = Words(5); h.Entrance = Words(5); h.Apartment = Words(5);
+        h.Municipality = Words(25); h.Place = Words(25); h.Country = Words(50);
+        h.BasisDescription = Words(220); h.CarrierRelationship = Words(20); h.CarrierSurname = Words(50); h.CarrierGivenName = Words(50);
+        h.CarrierPersonalNumber = "0202990710000"; h.CarrierInsurantNumber = "00000000002"; h.CarrierFamilyMember = "1";
+        h.InsurerBranch = Words(30); h.InsurerOffice = Words(35); h.TaxpayerName = Words(200); h.TaxpayerResidence = Words(25); h.ParticipationFree = "001";
+        var rows = HealthPrintSpec.Build(h, true).Where(x => !x.IsRule && x.Size > 7.5).ToList();
+        Assert.True(rows.Max(x => x.B) <= HealthPrintSpec.ContentBottom);
+        var printed = string.Concat(rows.Select(x => x.Text)).Replace(" ", "");
+        foreach (var value in new[] { h.BasisDescription, h.TaxpayerName, h.Country, h.TaxpayerActivityCode })
+            Assert.Contains(value.Replace(" ", ""), printed);
     }
 
     [Fact]

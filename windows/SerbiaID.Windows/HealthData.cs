@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text;
 
 namespace SerbiaID;
@@ -235,7 +236,11 @@ public static class HealthPrintSpec
     public const string Title = "Podaci sa kartice zdravstvenog osiguranja";
     public const string Disclaimer = "Izvod podataka sa kartice, nije zvanični dokument.";
     private const double Left = 39.4, ValueX = 220, RowPitch = 13.2;
-    private const int LabelChars = 30, ValueChars = 46, NoteChars = 125;
+    private const int LabelChars = 30, ValueChars = 46, NameChars = 48, NoteChars = 125;
+    /// Content ends above this baseline; the note starts at 806.
+    public const double ContentBottom = 797;
+    /// Tried in this order until the rows fit. The smallest keeps the rows above the note's 7.5 pt (drawn grey).
+    private static readonly double[] Scales = { 1, 0.95, 0.9, 0.85, 0.82, 0.8, 0.78 };
 
     private static string Label(string key) => LocCards.Get(Lang.sr, key);
 
@@ -257,31 +262,44 @@ public static class HealthPrintSpec
 
     public static List<PrintItem> Build(HealthData h, bool includeJmbg)
     {
+        List<PrintItem> r = null;
+        foreach (var scale in Scales)
+        {
+            r = Body(h, includeJmbg, scale);
+            if (r.Where(x => !x.IsRule).Max(x => x.B) <= ContentBottom) break;
+        }
+        var note = Wrap(Disclaimer + " " + Label("hNote") + "   " + DateTime.Now.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), NoteChars);
+        for (int i = 0; i < note.Count && i < 4; i++) r.Add(new PrintItem { Text = note[i], X = 41.5, B = 806 + 9 * i, Size = 7.5, Bold = false });
+        return r;
+    }
+
+    /// Everything but the note, with the rows scaled by k (smaller type also fits more characters on a line).
+    private static List<PrintItem> Body(HealthData h, bool includeJmbg, double k)
+    {
         var r = new List<PrintItem>();
-        void T(string s, double x, double b, double size = 9.8, bool bold = false, bool ul = false)
+        void T(string s, double x, double b, double size, bool bold = false, bool ul = false)
         { if (!string.IsNullOrEmpty(s)) r.Add(new PrintItem { Text = s, X = x, B = b, Size = size, Bold = bold, Underline = ul }); }
 
         T(Title, Left, 62, 16, true);
         r.Add(new PrintItem { X = Left, B = 74, Width = 506.7, Thickness = 2 });
-        T(h.FullName, Left, 98, 13, true);
-        double y = 128;
+        double y = 98;
+        foreach (var s in Wrap(h.FullName, NameChars)) { T(s, Left, y, 13, true); y += 16; }
+        y += 14;
         foreach (var section in HealthRows.Sections(h, includeJmbg))
         {
             if (section.Rows.Count == 0) continue;
-            T(Label(section.Title), Left, y, 12, false, true);
-            y += 18;
+            T(Label(section.Title), Left, y, 12 * k, false, true);
+            y += 18 * k;
             foreach (var row in section.Rows)
             {
-                var names = Wrap(Label(row.Key), LabelChars);
-                var values = Wrap(row.Key == "hPermanent" ? "Da" : row.Value, ValueChars);
-                for (int i = 0; i < names.Count; i++) T(names[i], Left, y + RowPitch * i);
-                for (int i = 0; i < values.Count; i++) T(values[i], ValueX, y + RowPitch * i, 9.8, true);
-                y += RowPitch * Math.Max(1, Math.Max(names.Count, values.Count));
+                var names = Wrap(Label(row.Key), (int)(LabelChars / k));
+                var values = Wrap(row.Key == "hPermanent" ? "Da" : row.Value, (int)(ValueChars / k));
+                for (int i = 0; i < names.Count; i++) T(names[i], Left, y + RowPitch * k * i, 9.8 * k);
+                for (int i = 0; i < values.Count; i++) T(values[i], ValueX, y + RowPitch * k * i, 9.8 * k, true);
+                y += RowPitch * k * Math.Max(1, Math.Max(names.Count, values.Count));
             }
-            y += 12;
+            y += 12 * k;
         }
-        var note = Wrap(Disclaimer + " " + Label("hNote") + "   " + DateTime.Now.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), NoteChars);
-        for (int i = 0; i < note.Count && i < 4; i++) T(note[i], 41.5, 806 + 9 * i, 7.5);
         return r;
     }
 }

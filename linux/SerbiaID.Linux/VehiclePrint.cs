@@ -44,7 +44,7 @@ internal static class VehicleSheet
             foreach (var it in _items)
             {
                 if (it.IsRule) { dc.DrawRectangle(Brushes.Black, null, new Rect(it.X, it.B, it.Width, it.Thickness)); continue; }
-                var brush = it.Size < 9 ? Brushes.Gray : Brushes.Black;
+                var brush = it.Size <= 7.5 ? Brushes.Gray : Brushes.Black;
                 var tl = new TextLayout(it.Text, new Typeface(Face, FontStyle.Normal, it.Bold ? FontWeight.Bold : FontWeight.Normal), it.Size, brush);
                 tl.Draw(dc, new Point(it.X, it.B - tl.Baseline));
                 if (it.Underline)

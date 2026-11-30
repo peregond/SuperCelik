@@ -56,7 +56,7 @@ object Pdf {
                 c.drawRect(item.x, item.b, item.x + item.width, item.b + item.thickness, Paint().apply { color = Color.BLACK })
                 continue
             }
-            val col = if (item.size < 9f) Color.GRAY else Color.BLACK
+            val col = if (item.size <= 7.5f) Color.GRAY else Color.BLACK
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = if (item.bold) boldFace else regular; textSize = item.size; color = col }
             c.drawText(item.text, item.x, item.b, p)
             if (item.underline) {

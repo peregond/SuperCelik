@@ -164,7 +164,24 @@ class HealthPrintTest {
         val all = HealthPrintSpec.build(h, true, "n") { it }
         assertTrue(all.any { it.text == h.personalNumber })
         assertFalse(HealthPrintSpec.build(h, false, "n") { it }.any { it.text == h.personalNumber })
-        assertTrue(all.filter { it.size > 8f }.maxOf { it.b } < 797f)
+        assertTrue(all.filter { it.size > 7.5f }.maxOf { it.b } < 797f)
+    }
+
+    /** Every long field at the longest length of docs/health-card-protocol.md (UTF-16 bytes / 2). */
+    @Test fun longestValuesStayAboveTheNote() {
+        fun words(n: Int) = "ABCDEFGH ".repeat(n / 9 + 1).take(n).trim()
+        val h = HealthRows.demo().apply {
+            surname = words(50); givenName = words(50); parentName = words(50); insurerName = words(49)
+            street = words(50); houseNumber = words(5); entrance = words(5); apartment = words(5)
+            municipality = words(25); place = words(25); country = words(50)
+            basisDescription = words(220); carrierRelationship = words(20); carrierSurname = words(50); carrierGivenName = words(50)
+            carrierPersonalNumber = "0202990710000"; carrierInsurantNumber = "00000000002"; carrierFamilyMember = "1"
+            insurerBranch = words(30); insurerOffice = words(35); taxpayerName = words(200); taxpayerResidence = words(25); participationFree = "001"
+        }
+        val rows = HealthPrintSpec.build(h, true, "n") { it }.filter { it.thickness == 0f && it.size > 7.5f }
+        assertTrue(rows.maxOf { it.b } <= HealthPrintSpec.CONTENT_BOTTOM)
+        val printed = rows.joinToString("") { it.text }.replace(" ", "")
+        assertTrue(printed.contains(h.basisDescription.replace(" ", "")) && printed.contains(h.taxpayerName.replace(" ", "")))
     }
 
     @Test fun wrapKeepsEveryWord() {

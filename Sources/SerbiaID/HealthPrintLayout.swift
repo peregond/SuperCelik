@@ -20,7 +20,11 @@ enum HealthPrintSpec {
     static let title = "Podaci sa kartice zdravstvenog osiguranja"
     static let disclaimer = "Izvod podataka sa kartice, nije zvanični dokument."
     static let left: CGFloat = 39.4, valueX: CGFloat = 220, rowPitch: CGFloat = 13.2
-    static let labelChars = 30, valueChars = 46, noteChars = 125
+    static let labelChars = 30, valueChars = 46, nameChars = 48, noteChars = 125
+    /// Content ends above this baseline; the note starts at 806.
+    static let contentBottom: CGFloat = 797
+    /// Tried in this order until the rows fit. The smallest keeps the rows above the note's 7.5 pt (drawn grey).
+    static let scales: [CGFloat] = [1, 0.95, 0.9, 0.85, 0.82, 0.8, 0.78]
 
     static func label(_ key: String) -> String { Loc.cards[key]?[.sr] ?? key }
 
@@ -43,29 +47,44 @@ enum HealthPrintSpec {
 
     static func build(_ h: HealthData, includeJmbg: Bool, note: String) -> [HealthPrintItem] {
         var r: [HealthPrintItem] = []
-        func text(_ s: String, _ x: CGFloat, _ b: CGFloat, size: CGFloat = 9.8, bold: Bool = false, underline: Bool = false) {
-            if !s.isEmpty { r.append(HealthPrintItem(text: s, x: x, b: b, size: size, bold: bold, underline: underline)) }
+        for scale in scales {
+            let page = body(h, includeJmbg: includeJmbg, scale: scale)
+            r = page.items
+            if page.bottom <= contentBottom { break }
+        }
+        for (i, s) in wrap(disclaimer + " " + note, noteChars).prefix(4).enumerated() {
+            r.append(HealthPrintItem(text: s, x: 41.5, b: 806 + 9 * CGFloat(i), size: 7.5))
+        }
+        return r
+    }
+
+    /// Everything but the note, with the rows scaled by `scale` (smaller type also fits more characters on a line).
+    private static func body(_ h: HealthData, includeJmbg: Bool, scale k: CGFloat) -> (items: [HealthPrintItem], bottom: CGFloat) {
+        var r: [HealthPrintItem] = []
+        var bottom: CGFloat = 0
+        func text(_ s: String, _ x: CGFloat, _ b: CGFloat, size: CGFloat, bold: Bool = false, underline: Bool = false) {
+            if s.isEmpty { return }
+            r.append(HealthPrintItem(text: s, x: x, b: b, size: size, bold: bold, underline: underline))
+            bottom = max(bottom, b)
         }
         text(title, left, 62, size: 16, bold: true)
         r.append(HealthPrintItem(x: left, b: 74, width: 506.7, thickness: 2))
-        text(h.fullName, left, 98, size: 13, bold: true)
-        var y: CGFloat = 128
+        var y: CGFloat = 98
+        for s in wrap(h.fullName, nameChars) { text(s, left, y, size: 13, bold: true); y += 16 }
+        y += 14
         for section in HealthRows.sections(h, includeJmbg: includeJmbg) where !section.rows.isEmpty {
-            text(label(section.title), left, y, size: 12, underline: true)
-            y += 18
+            text(label(section.title), left, y, size: 12 * k, underline: true)
+            y += 18 * k
             for row in section.rows {
-                let names = wrap(label(row.key), labelChars)
-                let values = wrap(row.key == "hPermanent" ? "Da" : row.value, valueChars)
-                for (i, s) in names.enumerated() { text(s, left, y + rowPitch * CGFloat(i)) }
-                for (i, s) in values.enumerated() { text(s, valueX, y + rowPitch * CGFloat(i), bold: true) }
-                y += rowPitch * CGFloat(max(names.count, values.count, 1))
+                let names = wrap(label(row.key), Int(CGFloat(labelChars) / k))
+                let values = wrap(row.key == "hPermanent" ? "Da" : row.value, Int(CGFloat(valueChars) / k))
+                for (i, s) in names.enumerated() { text(s, left, y + rowPitch * k * CGFloat(i), size: 9.8 * k) }
+                for (i, s) in values.enumerated() { text(s, valueX, y + rowPitch * k * CGFloat(i), size: 9.8 * k, bold: true) }
+                y += rowPitch * k * CGFloat(max(names.count, values.count, 1))
             }
-            y += 12
+            y += 12 * k
         }
-        for (i, s) in wrap(disclaimer + " " + note, noteChars).prefix(4).enumerated() {
-            text(s, 41.5, 806 + 9 * CGFloat(i), size: 7.5)
-        }
-        return r
+        return (r, bottom)
     }
 }
 
@@ -99,7 +118,7 @@ final class HealthPrintLayout {
             }
             let font = PFont(name: item.bold ? "Verdana-Bold" : "Verdana", size: item.size)
                 ?? (item.bold ? PFont.boldSystemFont(ofSize: item.size) : PFont.systemFont(ofSize: item.size))
-            let color: PColor = item.size < 9 ? .gray : .black
+            let color: PColor = item.size <= 7.5 ? .gray : .black
             let line = CTLineCreateWithAttributedString(NSAttributedString(string: item.text, attributes: [
                 NSAttributedString.Key(kCTFontAttributeName as String): font,
                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): color.cgColor,

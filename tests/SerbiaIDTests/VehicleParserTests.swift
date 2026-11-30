@@ -152,7 +152,26 @@ final class HealthPrintTests: XCTestCase {
         XCTAssertTrue(all.contains { $0.text == h.personalNumber })
         let without = HealthPrintSpec.build(h, includeJmbg: false, note: "n")
         XCTAssertFalse(without.contains { $0.text == h.personalNumber || $0.text == h.carrierPersonalNumber })
-        XCTAssertLessThan(all.filter { $0.size > 8 }.map(\.b).max() ?? 0, 797)
+        XCTAssertLessThan(all.filter { $0.size > 7.5 }.map(\.b).max() ?? 0, 797)
+    }
+
+    /// Every text field at the longest length of docs/health-card-protocol.md (UTF-16 bytes / 2).
+    func testLongestValuesStayAboveTheNoteAndNothingIsLost() {
+        func words(_ n: Int) -> String { String(String(repeating: "ABCDEFGH ", count: n / 9 + 1).prefix(n)).trimmingCharacters(in: .whitespaces) }
+        var h = HealthRows.demo()
+        h.surname = words(50); h.givenName = words(50); h.parentName = words(50); h.insurerName = words(49)
+        h.street = words(50); h.houseNumber = words(5); h.entrance = words(5); h.apartment = words(5)
+        h.municipality = words(25); h.place = words(25); h.country = words(50)
+        h.basisDescription = words(220); h.carrierRelationship = words(20); h.carrierSurname = words(50); h.carrierGivenName = words(50)
+        h.carrierPersonalNumber = "0202990710000"; h.carrierInsurantNumber = "00000000002"; h.carrierFamilyMember = "1"
+        h.insurerBranch = words(30); h.insurerOffice = words(35); h.taxpayerName = words(200); h.taxpayerResidence = words(25); h.participationFree = "001"
+        let items = HealthPrintSpec.build(h, includeJmbg: true, note: "n")
+        let rows = items.filter { $0.thickness == 0 && $0.size > 7.5 }
+        XCTAssertLessThanOrEqual(rows.map(\.b).max() ?? 0, HealthPrintSpec.contentBottom)
+        let printed = rows.map(\.text).joined().filter { $0 != " " }
+        for value in [h.basisDescription, h.taxpayerName, h.country, h.taxpayerActivityCode] {
+            XCTAssertTrue(printed.contains(value.filter { $0 != " " }), value)
+        }
     }
 
     func testWrapKeepsEveryWord() {
