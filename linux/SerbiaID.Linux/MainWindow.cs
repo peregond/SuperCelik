@@ -258,6 +258,7 @@ public sealed partial class MainWindow : Window
         _btnPrint = Ui.Btn(""); _btnPrint.Click += async (_, _) =>
         {
             if (_vehicle != null) { var vv = _vehicle; await new PreviewWindow((w, h) => VehicleSheet.Build(vv, w, h, _cfg.PrintJmbg)).ShowDialog(this); }
+            else if (_health != null) { var hh = _health; await new PreviewWindow((w, h) => VehicleSheet.Build(hh, w, h, _cfg.PrintJmbg)).ShowDialog(this); }
             else if (_personal != null) { var pp = _personal; await new PreviewWindow((w, h) => PrintSheet.Build(pp, w, h, _cfg.PrintJmbg)).ShowDialog(this); }
         };
         _btnPdf = Ui.Btn(""); _btnPdf.Click += async (_, _) => await SavePdf();
@@ -479,9 +480,8 @@ public sealed partial class MainWindow : Window
         _btnReadToken.IsEnabled = _btnChangePin.IsEnabled = _btnUnblockPin.IsEnabled = _btnSignFile.IsEnabled = can;
         _btnVerify.IsEnabled = can && _vehicle == null && _health == null;
         if (_diagRun != null) _diagRun.IsEnabled = can;
-        bool has = (_personal != null || _vehicle != null) && !_busy;
-        // the health card has no printout yet: on screen, copy and JSON only
-        _btnPrint.IsEnabled = _btnPdf.IsEnabled = has; _btnMore.IsEnabled = has || (_health != null && !_busy);
+        bool has = (_personal != null || _vehicle != null || _health != null) && !_busy;
+        _btnPrint.IsEnabled = _btnPdf.IsEnabled = has; _btnMore.IsEnabled = has;
     }
 
     // ======================= busy / errors =======================
@@ -946,10 +946,10 @@ public sealed partial class MainWindow : Window
 
     private async Task SavePdf()
     {
-        if (_personal == null && _vehicle == null) return;
+        if (_personal == null && _vehicle == null && _health == null) return;
         var path = await PickSave("SuperCelik.pdf", "pdf", "PDF");
         if (path == null) return;
-        try { PdfWriter.SaveSheet(_vehicle != null ? VehicleSheet.Build(_vehicle, 793.7, 1122.5, _cfg.PrintJmbg) : PrintSheet.Build(_personal, 793.7, 1122.5, _cfg.PrintJmbg), path); ShowInfo($"{Loc.T("pdfSaved")}: {path}"); }
+        try { PdfWriter.SaveSheet(_vehicle != null ? VehicleSheet.Build(_vehicle, 793.7, 1122.5, _cfg.PrintJmbg) : _health != null ? VehicleSheet.Build(_health, 793.7, 1122.5, _cfg.PrintJmbg) : PrintSheet.Build(_personal, 793.7, 1122.5, _cfg.PrintJmbg), path); ShowInfo($"{Loc.T("pdfSaved")}: {path}"); }
         catch (Exception ex) { ShowProblem(ex); }
     }
 
@@ -1246,7 +1246,7 @@ public sealed partial class MainWindow : Window
 
         if (_opts.Pdf != null)
         {
-            Opened += (_, _) => Dispatcher.UIThread.Post(() => { PdfWriter.SaveSheet(_vehicle != null ? VehicleSheet.Build(_vehicle, 793.7, 1122.5, true) : PrintSheet.Build(_personal, 793.7, 1122.5, true), _opts.Pdf); Close(); });
+            Opened += (_, _) => Dispatcher.UIThread.Post(() => { PdfWriter.SaveSheet(_vehicle != null ? VehicleSheet.Build(_vehicle, 793.7, 1122.5, true) : _health != null ? VehicleSheet.Build(_health, 793.7, 1122.5, true) : PrintSheet.Build(_personal, 793.7, 1122.5, true), _opts.Pdf); Close(); });
         }
         else if (_opts.Shot != null)
         {

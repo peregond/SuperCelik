@@ -136,3 +136,28 @@ public class HealthParserTests
             foreach (var k in keys) { var t = LocCards.Get(l, k); Assert.True(t != k && t.Length > 0, l + " " + k); }
     }
 }
+
+public class HealthPrintTests
+{
+    [Fact]
+    public void JmbgCanBeLeftOutAndThePageDoesNotRunIntoTheNote()
+    {
+        var h = HealthRows.Demo();
+        h.CarrierGivenName = "ANA"; h.CarrierSurname = "PETROVIĆ"; h.CarrierPersonalNumber = "0202990710000";
+        h.CarrierInsurantNumber = "00000000002"; h.CarrierRelationship = "supružnik"; h.CarrierFamilyMember = "da";
+        h.ParticipationFree = "da"; h.BasisDescription = string.Concat(Enumerable.Repeat("Zaposleni kod pravnog lica ", 4));
+        var all = HealthPrintSpec.Build(h, true);
+        Assert.Contains(all, x => x.Text == h.PersonalNumber);
+        var without = HealthPrintSpec.Build(h, false);
+        Assert.DoesNotContain(without, x => x.Text == h.PersonalNumber || x.Text == h.CarrierPersonalNumber);
+        Assert.True(all.Where(x => x.Size > 8).Max(x => x.B) < 797);
+        Assert.Contains(all, x => x.Text == "Osigurano lice");
+    }
+
+    [Fact]
+    public void WrapKeepsEveryWord()
+    {
+        Assert.Equal(new[] { "jedan dva", "tri" }, HealthPrintSpec.Wrap("jedan dva tri", 9));
+        Assert.Equal(new[] { "abcd", "efgh", "ij" }, HealthPrintSpec.Wrap("abcdefghij", 4));
+    }
+}

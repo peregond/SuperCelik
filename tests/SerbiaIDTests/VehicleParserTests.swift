@@ -133,4 +133,31 @@ final class VehiclePrintTests: XCTestCase {
         if let path = ProcessInfo.processInfo.environment["VEHICLE_PDF_OUT"] { try data.write(to: URL(fileURLWithPath: path)) }
     }
 }
+
+final class HealthPrintTests: XCTestCase {
+    func testPrintoutIsOnePagePdf() throws {
+        let view = HealthPrintView(HealthRows.demo(), includeJmbg: true)
+        let data = view.dataWithPDF(inside: view.bounds)
+        XCTAssertTrue(data.starts(with: Array("%PDF".utf8)))
+        XCTAssertGreaterThan(data.count, 1500)
+        if let path = ProcessInfo.processInfo.environment["HEALTH_PDF_OUT"] { try data.write(to: URL(fileURLWithPath: path)) }
+    }
+
+    func testJmbgCanBeLeftOutAndThePageDoesNotRunIntoTheNote() {
+        var h = HealthRows.demo()
+        h.carrierGivenName = "ANA"; h.carrierSurname = "PETROVIĆ"; h.carrierPersonalNumber = "0202990710000"
+        h.carrierInsurantNumber = "00000000002"; h.carrierRelationship = "supružnik"; h.carrierFamilyMember = "da"
+        h.participationFree = "da"; h.basisDescription = String(repeating: "Zaposleni kod pravnog lica ", count: 4)
+        let all = HealthPrintSpec.build(h, includeJmbg: true, note: "n")
+        XCTAssertTrue(all.contains { $0.text == h.personalNumber })
+        let without = HealthPrintSpec.build(h, includeJmbg: false, note: "n")
+        XCTAssertFalse(without.contains { $0.text == h.personalNumber || $0.text == h.carrierPersonalNumber })
+        XCTAssertLessThan(all.filter { $0.size > 8 }.map(\.b).max() ?? 0, 797)
+    }
+
+    func testWrapKeepsEveryWord() {
+        XCTAssertEqual(HealthPrintSpec.wrap("jedan dva tri", 9), ["jedan dva", "tri"])
+        XCTAssertEqual(HealthPrintSpec.wrap("abcdefghij", 4), ["abcd", "efgh", "ij"])
+    }
+}
 #endif

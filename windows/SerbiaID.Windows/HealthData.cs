@@ -226,3 +226,62 @@ public static class HealthRows
         TaxpayerName = "PRIMER D.O.O.", TaxpayerResidence = "Beograd", TaxpayerNumber = "100000000", TaxpayerIdNumber = "0000000000000", TaxpayerActivityCode = "6201",
     };
 }
+
+/// A4 page with the data of a health insurance card: a plain extract (title, the sections and rows of the screen, a note),
+/// not a copy of any official form. The whole page is Serbian Latin whatever the interface language is.
+/// Same geometry as HealthPrintLayout.swift (macOS, iOS) and Pdf.kt (Android). Drawn by VehicleSheet's page.
+public static class HealthPrintSpec
+{
+    public const string Title = "Podaci sa kartice zdravstvenog osiguranja";
+    public const string Disclaimer = "Izvod podataka sa kartice, nije zvanični dokument.";
+    private const double Left = 39.4, ValueX = 220, RowPitch = 13.2;
+    private const int LabelChars = 30, ValueChars = 46, NoteChars = 125;
+
+    private static string Label(string key) => LocCards.Get(Lang.sr, key);
+
+    /// Word wrap by character count (the same on every platform); a word longer than the line is cut.
+    public static List<string> Wrap(string s, int width)
+    {
+        var o = new List<string>();
+        var rest = (s ?? "").Trim();
+        while (rest.Length > width)
+        {
+            int n = rest.LastIndexOf(' ', width);
+            if (n <= 0) n = width;
+            o.Add(rest.Substring(0, n).Trim());
+            rest = rest.Substring(n).Trim();
+        }
+        if (rest.Length > 0) o.Add(rest);
+        return o;
+    }
+
+    public static List<PrintItem> Build(HealthData h, bool includeJmbg)
+    {
+        var r = new List<PrintItem>();
+        void T(string s, double x, double b, double size = 9.8, bool bold = false, bool ul = false)
+        { if (!string.IsNullOrEmpty(s)) r.Add(new PrintItem { Text = s, X = x, B = b, Size = size, Bold = bold, Underline = ul }); }
+
+        T(Title, Left, 62, 16, true);
+        r.Add(new PrintItem { X = Left, B = 74, Width = 506.7, Thickness = 2 });
+        T(h.FullName, Left, 98, 13, true);
+        double y = 128;
+        foreach (var section in HealthRows.Sections(h, includeJmbg))
+        {
+            if (section.Rows.Count == 0) continue;
+            T(Label(section.Title), Left, y, 12, false, true);
+            y += 18;
+            foreach (var row in section.Rows)
+            {
+                var names = Wrap(Label(row.Key), LabelChars);
+                var values = Wrap(row.Key == "hPermanent" ? "Da" : row.Value, ValueChars);
+                for (int i = 0; i < names.Count; i++) T(names[i], Left, y + RowPitch * i);
+                for (int i = 0; i < values.Count; i++) T(values[i], ValueX, y + RowPitch * i, 9.8, true);
+                y += RowPitch * Math.Max(1, Math.Max(names.Count, values.Count));
+            }
+            y += 12;
+        }
+        var note = Wrap(Disclaimer + " " + Label("hNote") + "   " + DateTime.Now.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), NoteChars);
+        for (int i = 0; i < note.Count && i < 4; i++) T(note[i], 41.5, 806 + 9 * i, 7.5);
+        return r;
+    }
+}

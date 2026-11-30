@@ -9,9 +9,14 @@ namespace SerbiaID;
 /// Same page size and scaling as PrintSheet, so the print preview, the printer and the PDF writer use it unchanged.
 internal static class VehicleSheet
 {
-    public static FrameworkElement Build(VehicleData v, double w, double h, bool includeJmbg)
+    public static FrameworkElement Build(VehicleData v, double w, double h, bool includeJmbg) => Page(VehiclePrintSpec.Build(v, includeJmbg), w, h);
+
+    /// The health insurance card page uses the same item renderer.
+    public static FrameworkElement Build(HealthData d, double w, double h, bool includeJmbg) => Page(HealthPrintSpec.Build(d, includeJmbg), w, h);
+
+    private static FrameworkElement Page(List<PrintItem> items, double w, double h)
     {
-        var page = new VehiclePage(VehiclePrintSpec.Build(v, includeJmbg));
+        var page = new VehiclePage(items);
         var root = new Viewbox { Width = w, Height = h, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Top, Child = page };
         var host = new Grid { Width = w, Height = h, Background = Brushes.White };
         host.Children.Add(root);

@@ -157,3 +157,19 @@ class VehicleParserTest {
         assertFalse(log.contains(secret)); assertTrue(log.contains("len=${secret.length}"))
     }
 }
+
+class HealthPrintTest {
+    @Test fun jmbgCanBeLeftOutAndThePageDoesNotRunIntoTheNote() {
+        val h = HealthRows.demo()
+        val all = HealthPrintSpec.build(h, true, "n") { it }
+        assertTrue(all.any { it.text == h.personalNumber })
+        assertFalse(HealthPrintSpec.build(h, false, "n") { it }.any { it.text == h.personalNumber })
+        assertTrue(all.filter { it.size > 8f }.maxOf { it.b } < 797f)
+    }
+
+    @Test fun wrapKeepsEveryWord() {
+        assertEquals(listOf("jedan dva", "tri"), HealthPrintSpec.wrap("jedan dva tri", 9))
+        assertEquals(listOf("abcd", "efgh", "ij"), HealthPrintSpec.wrap("abcdefghij", 4))
+    }
+}
+

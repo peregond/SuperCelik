@@ -165,7 +165,7 @@ fun CardScreen(vm: CardViewModel, reveal: Boolean) {
     PersonalResult(vm, p, reveal)
 }
 
-/** A health insurance card on the card-data tab (no printout yet). STATUS: read per the analysis of the official reader, not yet checked on a real card. */
+/** A health insurance card on the card-data tab. STATUS: read per the analysis of the official reader, not yet checked on a real card. */
 @Composable
 private fun HealthResult(vm: CardViewModel, h: HealthData, revealAll: Boolean) {
     val mask by vm.mask.collectAsStateWithLifecycle()
@@ -173,6 +173,9 @@ private fun HealthResult(vm: CardViewModel, h: HealthData, revealAll: Boolean) {
     val heroBg = if (flagPalette) Flag.Blue else MaterialTheme.colorScheme.primaryContainer
     val heroFg = if (flagPalette) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
     val show = revealAll || !mask
+    val ctx = LocalContext.current
+    val printJmbg by vm.printJmbg.collectAsStateWithLifecycle()
+    var pdfFile by remember { mutableStateOf<File?>(null) }
     val sections = HealthRows.sections(h).map { (title, rows) ->
         healthLabel(title) to rows.map { (k, s) -> Triple(healthLabel(k), s, k in HealthRows.sensitive) }
     }
@@ -190,7 +193,13 @@ private fun HealthResult(vm: CardViewModel, h: HealthData, revealAll: Boolean) {
         }
         sections.forEach { (title, rows) -> item { Section(title, rows, show) } }
         item { Text(stringResource(R.string.h_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item {
+            FilledTonalButton(onClick = { pdfFile = Pdf.createHealth(ctx, h, printJmbg) }, Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.PictureAsPdf, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.view_pdf))
+            }
+        }
     }
+    pdfFile?.let { PdfViewer(it) { pdfFile = null } }
 }
 
 /** A vehicle registration card on the card-data tab. STATUS: parsed per the specification, not yet checked on a real card. */

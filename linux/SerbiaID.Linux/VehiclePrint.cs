@@ -8,9 +8,14 @@ namespace SerbiaID;
 /// A4 printout of the vehicle registration card, matched to the printout of MUP's reader (see VehiclePrintSpec).
 internal static class VehicleSheet
 {
-    public static Control Build(VehicleData v, double w, double h, bool includeJmbg)
+    public static Control Build(VehicleData v, double w, double h, bool includeJmbg) => Page(VehiclePrintSpec.Build(v, includeJmbg), w, h);
+
+    /// The health insurance card page uses the same item renderer.
+    public static Control Build(HealthData d, double w, double h, bool includeJmbg) => Page(HealthPrintSpec.Build(d, includeJmbg), w, h);
+
+    private static Control Page(List<PrintItem> items, double w, double h)
     {
-        var page = new VehiclePage(VehiclePrintSpec.Build(v, includeJmbg));
+        var page = new VehiclePage(items);
         var root = new Viewbox { Width = w, Height = h, Stretch = Avalonia.Media.Stretch.Uniform, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, Child = page };
         var host = new Grid { Width = w, Height = h, Background = Brushes.White };
         host.Children.Add(root);
