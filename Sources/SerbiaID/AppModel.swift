@@ -77,13 +77,15 @@ final class AppModel: ObservableObject {
     @Published var problem: Problem?
     @Published var showPreview = false
 
-    /// Save PDF / print for whatever card is shown (an ID-type card or the vehicle registration card).
+    /// Save PDF / print for whatever card is shown (an ID-type, vehicle registration or health insurance card).
     @MainActor func savePDF(loc: Loc, includeJmbg: Bool) {
         if let v = vehicle { Printer.savePDF(v, loc: loc, includeJmbg: includeJmbg) }
+        else if let h = health { Printer.savePDF(h, loc: loc, includeJmbg: includeJmbg) }
         else if let p = personal { Printer.savePDF(p, loc: loc, includeJmbg: includeJmbg) }
     }
     @MainActor func printCard(loc: Loc, includeJmbg: Bool) {
         if let v = vehicle { Printer.print(v, loc: loc, includeJmbg: includeJmbg) }
+        else if let h = health { Printer.print(h, loc: loc, includeJmbg: includeJmbg) }
         else if let p = personal { Printer.print(p, loc: loc, includeJmbg: includeJmbg) }
     }
 

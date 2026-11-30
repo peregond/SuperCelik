@@ -1,6 +1,7 @@
 package com.peregond.supercelik
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -27,6 +28,42 @@ object Pdf {
         f.outputStream().use { doc.writeTo(it) }
         doc.close()
         return f
+    }
+
+    /** The health insurance card data as a plain one-page A4 extract (see HealthPrintSpec); Serbian Latin throughout. */
+    fun createHealth(context: Context, h: HealthData, includeJmbg: Boolean): File {
+        val serbian = context.createConfigurationContext(
+            Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag("sr-Latn")) })
+        val note = serbian.getString(R.string.h_note) + "   " + SimpleDateFormat("dd.MM.yyyy", Locale.US).format(Date())
+        val items = HealthPrintSpec.build(h, includeJmbg, note) { serbian.getString(healthLabel(it)) }
+        val doc = PdfDocument()
+        val page = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, 1).create())
+        drawHealth(context, page.canvas, items)
+        doc.finishPage(page)
+        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val f = File(dir, "SuperCelik.pdf")
+        f.outputStream().use { doc.writeTo(it) }
+        doc.close()
+        return f
+    }
+
+    private fun drawHealth(context: Context, c: Canvas, items: List<HealthPrintItem>) {
+        c.drawColor(Color.WHITE)
+        val regular = ResourcesCompat.getFont(context, R.font.dejavu_sans) ?: Typeface.SANS_SERIF
+        val boldFace = ResourcesCompat.getFont(context, R.font.dejavu_sans_bold) ?: Typeface.DEFAULT_BOLD
+        for (item in items) {
+            if (item.thickness > 0f) {
+                c.drawRect(item.x, item.b, item.x + item.width, item.b + item.thickness, Paint().apply { color = Color.BLACK })
+                continue
+            }
+            val col = if (item.size <= 7.5f) Color.GRAY else Color.BLACK
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = if (item.bold) boldFace else regular; textSize = item.size; color = col }
+            c.drawText(item.text, item.x, item.b, p)
+            if (item.underline) {
+                val top = item.b + 0.09f * item.size + 0.2f
+                c.drawRect(item.x, top, item.x + p.measureText(item.text), top + 0.75f, Paint().apply { color = col })
+            }
+        }
     }
 
     /** The vehicle registration card data as a plain one-page A4 table (not a copy of any official form). */

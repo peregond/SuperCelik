@@ -84,4 +84,21 @@ enum Printer {
         let view = VehiclePrintView(v, loc: loc, includeJmbg: includeJmbg)
         do { try view.dataWithPDF(inside: view.bounds).write(to: url, options: .atomic) } catch { NSAlert(error: error).runModal() }
     }
+
+    // MARK: health insurance card
+
+    @MainActor static func print(_ h: HealthData, loc: Loc, includeJmbg: Bool = true) {
+        let op = NSPrintOperation(view: HealthPrintView(h, includeJmbg: includeJmbg), printInfo: baseInfo())
+        op.showsPrintPanel = true
+        op.run()
+    }
+
+    @MainActor static func savePDF(_ h: HealthData, loc: Loc, includeJmbg: Bool = true) {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.pdf]
+        panel.nameFieldStringValue = "SuperCelik.pdf"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let view = HealthPrintView(h, includeJmbg: includeJmbg)
+        do { try view.dataWithPDF(inside: view.bounds).write(to: url, options: .atomic) } catch { NSAlert(error: error).runModal() }
+    }
 }

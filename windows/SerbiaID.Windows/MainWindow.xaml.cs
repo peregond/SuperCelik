@@ -258,9 +258,8 @@ public partial class MainWindow : Window
         BtnChangePin.IsEnabled = BtnUnblockPin.IsEnabled = BtnSignFile.IsEnabled = _cardPresent && !_busy;
         BtnVerify.IsEnabled = _cardPresent && !_busy && _vehicle == null && _health == null;
         if (_diagRun != null) _diagRun.IsEnabled = _cardPresent && !_busy;
-        bool has = (_personal != null || _vehicle != null) && !_busy;
-        // the health card has no printout yet (the official reader's form is not part of the analysis): on screen, copy and JSON only
-        BtnPrint.IsEnabled = has; BtnPdf.IsEnabled = has; BtnMore.IsEnabled = has || (_health != null && !_busy);
+        bool has = (_personal != null || _vehicle != null || _health != null) && !_busy;
+        BtnPrint.IsEnabled = has; BtnPdf.IsEnabled = has; BtnMore.IsEnabled = has;
     }
 
     private async Task Run(Func<Task> work)
@@ -1028,6 +1027,7 @@ public partial class MainWindow : Window
     private void Print_Click(object s, RoutedEventArgs e)
     {
         if (_vehicle != null) { var vv = _vehicle; new PreviewWindow((w, h) => VehicleSheet.Build(vv, w, h, _cfg.PrintJmbg)) { Owner = this }.ShowDialog(); return; }
+        if (_health != null) { var hh = _health; new PreviewWindow((w, h) => VehicleSheet.Build(hh, w, h, _cfg.PrintJmbg)) { Owner = this }.ShowDialog(); return; }
         if (_personal == null) return;
         var pp = _personal;
         new PreviewWindow((w, h) => PrintSheet.Build(pp, w, h, _cfg.PrintJmbg)) { Owner = this }.ShowDialog();
@@ -1035,13 +1035,14 @@ public partial class MainWindow : Window
 
     private void Pdf_Click(object s, RoutedEventArgs e)
     {
-        if (_personal == null && _vehicle == null) return;
+        if (_personal == null && _vehicle == null && _health == null) return;
         var dlg = new SaveFileDialog { Filter = "PDF (*.pdf)|*.pdf", FileName = "SuperCelik.pdf", DefaultExt = ".pdf" };
         if (dlg.ShowDialog(this) != true) return;
         try
         {
             Mouse.OverrideCursor = Cursors.Wait;
             PdfWriter.SaveSheet(_vehicle != null ? VehicleSheet.Build(_vehicle, 793.7, 1122.5, _cfg.PrintJmbg)
+                                : _health != null ? VehicleSheet.Build(_health, 793.7, 1122.5, _cfg.PrintJmbg)
                                                  : PrintSheet.Build(_personal, 793.7, 1122.5, _cfg.PrintJmbg), dlg.FileName);   // A4 @ 96 dpi
             ShowInfo($"{Loc.T("pdfSaved")}: {dlg.FileName}");
         }
@@ -1196,6 +1197,7 @@ public partial class MainWindow : Window
     }
 
     internal void ExportDemoPdf(string path) => PdfWriter.SaveSheet(_vehicle != null ? VehicleSheet.Build(_vehicle, 793.7, 1122.5, true)
+                                                                    : _health != null ? VehicleSheet.Build(_health, 793.7, 1122.5, true)
                                                                     : PrintSheet.Build(_personal, 793.7, 1122.5, true), path);
 
     internal void SaveScreenshot(string path)
