@@ -2,6 +2,8 @@ using Xunit;
 
 namespace SerbiaID;
 
+// Loc.Current is global: the classes that set it share a collection, so xUnit does not run them in parallel.
+[Collection("Loc.Current")]
 public class LanguagePickerTests
 {
     [Fact]
