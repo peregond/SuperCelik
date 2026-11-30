@@ -325,6 +325,13 @@ final class PhoneModel: ObservableObject {
                 VehiclePrintLayout(v, loc: Loc.shared, includeJmbg: includeJmbg).draw()
             }
         }
+        if let h = health {
+            let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: HealthPrintLayout.pageSize))
+            return renderer.pdfData { ctx in
+                ctx.beginPage()
+                HealthPrintLayout(h, includeJmbg: includeJmbg).draw()
+            }
+        }
         guard let p = personal else { return nil }
         let size = MupPrintLayout.pageSize
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: size))
