@@ -282,6 +282,11 @@ final class RegistrationCard {
     /// Candidate application names, in this order: the ID-card scheme F381000002 + "SERVL" + 01 by analogy,
     /// the same as a prefix (ISO 7816-4 allows partial DF names with P2=00), and a longer form seen in the SDK.
     static let candidateAids = ["F381000002534552564C01", "F381000002534552564C", "F381000002534552564C040201"]
+    /// The other application names from the same SDK table ("eVL-001").
+    static let evlAids = ["A0000000183414010065564C2D303031", "A00000001865564C2D303031"]
+    /// A card-manager style name from that table. The first real card (MTCOS chip) answered 6A82 to every name above when
+    /// selected directly, so they are tried once more after selecting this one. Unconfirmed.
+    static let cardManagerAid = "A000000018434D00"
     static let dataFiles: [UInt16] = [0xD001, 0xD011, 0xD021]
 
     static func bytes(hex: String) -> [UInt8] {
@@ -314,11 +319,18 @@ final class RegistrationCard {
     }
 
     func selectApplication() throws -> String? {
-        for aid in Self.candidateAids {
-            let r = try transmit(Self.apdu(0xA4, 0x04, 0x00, Self.bytes(hex: aid)))
-            if r.sw == 0x9000 || r.sw >> 8 == 0x61 { return aid }
+        let aids = Self.candidateAids + Self.evlAids
+        for aid in aids where try selects(aid) { return aid }
+        for aid in aids {
+            guard try selects(Self.cardManagerAid) else { return nil }   // again each time: a failed SELECT may not keep it
+            if try selects(aid) { return aid }
         }
         return nil
+    }
+
+    private func selects(_ aid: String) throws -> Bool {
+        let r = try tx(Self.apdu(0xA4, 0x04, 0x00, Self.bytes(hex: aid)))
+        return r.sw == 0x9000
     }
 
     /// File size from the FCP/FCI: tag 80 or 81 (also inside 62 / 6F). 0 = not given.
@@ -413,6 +425,13 @@ enum CardDiag {
             for (n, a) in healthAids { trySelect(card, n, a, healthFiles, &out) }
             L(""); L("== Vehicle registration candidates (unconfirmed names)")
             for (n, a) in vehicleAids { trySelect(card, n, a, vehicleFiles, &out) }
+            L(""); L("== Vehicle registration candidates after the card manager")
+            for (n, a) in vehicleAids {
+                let cm = try card.tx(RegistrationCard.apdu(0xA4, 0x04, 0x00, RegistrationCard.bytes(hex: RegistrationCard.cardManagerAid), le: 0))
+                L("SELECT card manager \(RegistrationCard.cardManagerAid): SW=\(sw(cm.sw)) fci=\(cm.data.count)B")
+                if cm.sw != 0x9000 { break }
+                trySelect(card, n, a, vehicleFiles, &out)
+            }
         } catch { L("ERROR: \(error.localizedDescription)") }
         L(""); L("end")
         return out.joined(separator: "\n")

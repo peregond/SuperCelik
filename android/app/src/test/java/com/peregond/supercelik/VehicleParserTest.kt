@@ -122,6 +122,20 @@ class VehicleParserTest {
         assertEquals("BG123AB", v.registrationNumber); assertEquals("M1", v.category)
     }
 
+    /** Hypothesis from the first real-card log: the application may be selectable only after the card manager. */
+    @Test fun selectsTheApplicationAfterTheCardManager() {
+        var previous = ""
+        val transport = object : CardTransport {
+            override fun transmit(apdu: ByteArray): Resp {
+                val aid = RegistrationCard.hex(apdu.copyOfRange(5, 5 + apdu[4].toInt()))
+                val ok = aid == RegistrationCard.CARD_MANAGER_AID || (aid == RegistrationCard.EVL_AIDS[1] && previous == RegistrationCard.CARD_MANAGER_AID)
+                previous = aid
+                return Resp(ByteArray(0), if (ok) 0x9000 else 0x6A82)
+            }
+        }
+        assertEquals(RegistrationCard.EVL_AIDS[1], RegistrationCard(transport).selectApplication())
+    }
+
     @Test fun noRegistrationApplication() {
         val transport = object : CardTransport { override fun transmit(apdu: ByteArray) = Resp(ByteArray(0), 0x6A82) }
         try { RegistrationCard(transport).read(); org.junit.Assert.fail() } catch (e: CardException) { assertEquals(CardException.Kind.Unsupported, e.kind) }

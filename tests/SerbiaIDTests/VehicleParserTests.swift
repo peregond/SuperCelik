@@ -6,6 +6,22 @@ final class VehicleParserTests: XCTestCase {
     func t(_ tag: Int, _ s: String) -> [UInt8] { Ber.build(tag, Array(s.utf8)) }
     func t(_ tag: Int, _ children: [UInt8]...) -> [UInt8] { Ber.build(tag, children.flatMap { $0 }) }
 
+    /// Hypothesis from the first real-card log: the application may be selectable only after the card manager.
+    func testSelectsTheApplicationAfterTheCardManager() throws {
+        var previous = ""
+        let card = RegistrationCard { apdu in
+            let aid = RegistrationCard.hex(Array(apdu[5..<5 + Int(apdu[4])]))
+            let ok = aid == RegistrationCard.cardManagerAid || (aid == RegistrationCard.evlAids[1] && previous == RegistrationCard.cardManagerAid)
+            previous = aid
+            return ([], ok ? 0x9000 : 0x6A82)
+        }
+        XCTAssertEqual(try card.selectApplication(), RegistrationCard.evlAids[1])
+    }
+
+    func testNoApplicationWhenNothingIsSelectable() throws {
+        XCTAssertNil(try RegistrationCard { _ in ([], 0x6A82) }.selectApplication())
+    }
+
     func fileA(engineTag: Int = 0xA5, charset: UInt8 = 0) -> [UInt8] {
         t(0x78, t(0x4F, "AID-TEST")) + t(0x71,
             t(0x80, "\u{01}"), Ber.build(0x9F33, Array("SRB".utf8)), Ber.build(0x9F35, Array("MUP".utf8)),
