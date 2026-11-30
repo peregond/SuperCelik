@@ -4,25 +4,37 @@ using System.Text;
 namespace SerbiaID;
 
 /// Reading the vehicle registration card over PC/SC. STATUS: written from the specification (docs/cards-research.md);
-/// the application identifier is NOT published, the candidates below come from analysing MUP's own SDK binary and are
-/// unconfirmed. Nothing here has been seen on a real card yet: use the diagnostic mode (CardDiag) first.
+/// the application names are not published; the way to open it comes from static analysis of MUP's own reader library and
+/// has not been confirmed on a card yet. Use the diagnostic mode (CardDiag) when a card is not read.
 public static class VehicleCard
 {
-    /// Candidate application names, tried in this order. The first is the ID-card naming scheme (F381000002 + "SERVL" + 01)
-    /// applied by analogy; the second is a prefix (ISO 7816-4 allows partial DF names with P2=00).
-    public static readonly string[] CandidateAids =
+    /// One way MUP's own reader opens the card: three SELECTs by name in a row. Third is sent with P2=0C.
+    public sealed class Route
     {
-        "F381000002534552564C01",
-        "F381000002534552564C",
-        "F381000002534552564C040201",
+        public readonly string Manager, Second, Third;
+        public Route(string manager, string second, string third) { Manager = manager; Second = second; Third = third; }
+    }
+
+    /// The three ways, in the order the reader tries them: the first whose manager can be selected is the card's.
+    /// Taken from static analysis of MUP's eVehicleRegistrationAPI.dll (docs/cards-research.md).
+    public static readonly Route[] Routes =
+    {
+        new Route("A0000001510000", "A000000077010800070000FE00000100", "A000000077010800070000FE0000ADF2"),
+        new Route("A000000003000000", "F381000002534552564C040201", "A000000077010800070000FE0000ADF2"),
+        new Route("A000000018434D00", "A0000000183414010065564C2D303031", "A00000001865564C2D303031"),
     };
 
-    /// The other application names from the same SDK table ("eVL-001").
-    public static readonly string[] EvlAids = { "A0000000183414010065564C2D303031", "A00000001865564C2D303031" };
+    /// Beginnings of those names, for the diagnostics only: the first real card's ATR says it selects by partial name.
+    public static readonly string[] PartialPrefixes = { "F381000002", "A000000077", "A000000018", "A000000003", "A000000151" };
 
-    /// A card-manager style name from that table. The first real card (MTCOS chip) answered 6A82 to every name above when
-    /// selected directly, so they are tried once more after selecting this one. Unconfirmed.
-    public const string CardManagerAid = "A000000018434D00";
+    /// SELECT forms for a file. MUP's reader sends the first one; the others are fallbacks.
+    internal static readonly (byte P1, byte P2, bool Le)[] FileSelectForms = { (0x02, 0x04, false), (0x02, 0x04, true), (0x00, 0x00, true), (0x00, 0x0C, false) };
+
+    /// MUP's reader reads this much first to learn how long the file is.
+    private const int HeaderLength = 0x20;
+
+    /// SELECT by name the way MUP's reader sends it: no Le.
+    internal static byte[] SelectByName(string aid, byte p2) => Apdu(0, 0xA4, 4, p2, Compat.FromHex(aid));
 
     /// EF.Registration_A/B/C (data, signature, issuer certificate); directive III.10 and MUP SDK table.
     public static readonly ushort[] DataFiles = { 0xD001, 0xD011, 0xD021 };
@@ -37,38 +49,75 @@ public static class VehicleCard
         return l.ToArray();
     }
 
-    /// Selects the registration application by trying the candidate names. Returns the name used, or null.
+    /// Opens the registration application with the first of the three sequences the card accepts completely.
+    /// Only SELECT is sent: nothing is authenticated or written. Returns the last name selected, or null.
     public static string SelectApplication(CardSession s)
     {
-        var aids = CandidateAids.Concat(EvlAids).ToArray();
-        foreach (var aid in aids)
-            if (Selects(s, aid)) return aid;
-        foreach (var aid in aids)
+        foreach (var route in Routes)
+            if (Selects(s, route.Manager, 0) && Selects(s, route.Second, 0) && Selects(s, route.Third, 0x0C)) return route.Third;
+        return null;
+    }
+
+    private static bool Selects(CardSession s, string aid, byte p2) => s.TxFollow(SelectByName(aid, p2)).Sw == 0x9000;
+
+    /// SELECT an EF, trying the forms in order. Returns what the card answered with (often nothing), or null when refused.
+    private static byte[] SelectFile(CardSession s, ushort fid, out int sw)
+    {
+        var id = new[] { (byte)(fid >> 8), (byte)fid };
+        sw = 0;
+        foreach (var f in FileSelectForms)
         {
-            if (!Selects(s, CardManagerAid)) return null;   // again each time: a failed SELECT may not keep it
-            if (Selects(s, aid)) return aid;
+            var r = s.TxFollow(Apdu(0, 0xA4, f.P1, f.P2, id, f.Le ? 0 : (int?)null));
+            sw = r.Sw;
+            if (r.Sw == 0x9000) return r.Data;
         }
         return null;
     }
 
-    private static bool Selects(CardSession s, string aid) => s.TxFollow(Apdu(0, 0xA4, 4, 0, Compat.FromHex(aid))).Sw == 0x9000;
+    /// Length of a file's content told by its first bytes: the BER objects one after another, up to the zero padding.
+    /// 0 = cannot tell.
+    public static int DeclaredLength(byte[] head)
+    {
+        int pos = 0, end = 0;
+        while (pos < head.Length)
+        {
+            byte first = head[pos];
+            if (first == 0x00 || first == 0xFF) break;
+            pos++;
+            if ((first & 0x1F) == 0x1F)
+            {
+                while (pos < head.Length && (head[pos] & 0x80) != 0) pos++;
+                pos++;
+            }
+            if (pos >= head.Length) return 0;
+            int length = head[pos++];
+            if (length >= 0x80)
+            {
+                int n = length & 0x7F;
+                if (n < 1 || n > 2 || pos + n > head.Length) return 0;
+                length = 0;
+                for (int i = 0; i < n; i++) length = length << 8 | head[pos++];
+            }
+            pos += length;
+            end = pos;
+        }
+        return end <= 8192 ? end : 0;
+    }
 
     /// SELECT an EF by identifier inside the current application and read it whole.
-    /// The directive's form (P1=02, P2=04: return the FCP) first, then the two forms the ID card answers to.
     public static byte[] ReadEf(CardSession s, ushort fid)
     {
-        var id = new[] { (byte)(fid >> 8), (byte)fid };
-        (byte, byte)[] forms = { (0x02, 0x04), (0x00, 0x00), (0x00, 0x0C) };
-        byte[] fcp = null; bool ok = false; int sw = 0;
-        foreach (var f in forms)
-        {
-            var r = s.TxFollow(Apdu(0, 0xA4, f.Item1, f.Item2, id, f.Item2 == 0x0C ? (int?)null : 0));
-            sw = r.Sw;
-            if (r.Sw == 0x9000) { ok = true; fcp = r.Data; break; }
-        }
-        if (!ok) throw new CardException($"Select file {fid:X4}: {sw:X4}");
+        var fcp = SelectFile(s, fid, out int sw);
+        if (fcp == null) throw new CardException($"Select file {fid:X4}: {sw:X4}");
         int size = FcpSize(fcp);
         var o = new List<byte>();
+        if (size == 0)
+        {
+            var head = s.Tx(Apdu(0, 0xB0, 0, 0, null, HeaderLength));
+            if (head.Sw != 0x9000 && head.Sw >> 8 != 0x62) throw new CardException($"Read {fid:X4}: {head.Sw:X4}");
+            o.AddRange(head.Data);
+            size = DeclaredLength(head.Data);
+        }
         int limit = size > 0 ? size : 4096;
         while (o.Count < limit)
         {
@@ -78,7 +127,7 @@ public static class VehicleCard
             o.AddRange(r.Data);
             if (r.Data.Length == 0) break;
         }
-        return o.ToArray();
+        return o.Count > limit ? o.GetRange(0, limit).ToArray() : o.ToArray();
     }
 
     /// File size from the FCP/FCI: tag 80 (data bytes) or 81 inside 62 / 6F. 0 = not given.

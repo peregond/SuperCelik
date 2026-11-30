@@ -122,18 +122,53 @@ class VehicleParserTest {
         assertEquals("BG123AB", v.registrationNumber); assertEquals("M1", v.category)
     }
 
-    /** Hypothesis from the first real-card log: the application may be selectable only after the card manager. */
-    @Test fun selectsTheApplicationAfterTheCardManager() {
-        var previous = ""
-        val transport = object : CardTransport {
+    /** A fake card behaving as MUP's reader expects: the application opens only after the three SELECTs of one sequence,
+     *  in order, without Le and with the right P2; a file is selected without Le and the card answers nothing about its
+     *  size; READ BINARY past the end of a file fails. */
+    private fun officialCard(route: RegistrationCard.Route, files: Map<Int, ByteArray>): RegistrationCard {
+        val steps = listOf(route.manager to 0x00, route.second to 0x00, route.third to 0x0C)
+        var done = 0
+        var current: ByteArray? = null
+        return RegistrationCard(object : CardTransport {
             override fun transmit(apdu: ByteArray): Resp {
-                val aid = RegistrationCard.hex(apdu.copyOfRange(5, 5 + apdu[4].toInt()))
-                val ok = aid == RegistrationCard.CARD_MANAGER_AID || (aid == RegistrationCard.EVL_AIDS[1] && previous == RegistrationCard.CARD_MANAGER_AID)
-                previous = aid
-                return Resp(ByteArray(0), if (ok) 0x9000 else 0x6A82)
+                fun at(i: Int) = apdu[i].toInt() and 0xFF
+                fun no(sw: Int) = Resp(ByteArray(0), sw)
+                if (at(1) == 0xA4 && at(2) == 0x04) {
+                    if (apdu.size != 5 + at(4)) return no(0x6700)
+                    val name = RegistrationCard.hex(apdu.copyOfRange(5, apdu.size))
+                    if (name == steps[0].first && at(3) == steps[0].second) { done = 1; return no(0x9000) }
+                    if (done in 1..2 && name == steps[done].first && at(3) == steps[done].second) { done++; return no(0x9000) }
+                    return no(0x6A82)
+                }
+                if (at(1) == 0xA4) {
+                    if (done != 3 || at(2) != 0x02 || at(3) != 0x04 || apdu.size != 7) return no(0x6A82)
+                    current = files[at(5) shl 8 or at(6)]
+                    return no(if (current == null) 0x6A82 else 0x9000)
+                }
+                val file = current ?: return no(0x6986)
+                val offset = at(2) shl 8 or at(3)
+                if (offset + at(4) > file.size) return no(0x6B00)
+                return Resp(file.copyOfRange(offset, offset + at(4)), 0x9000)
             }
+        })
+    }
+
+    @Test fun opensAndReadsWithEachSequenceOfTheOfficialReader() {
+        val optional = t(0x78, t(0x4F, "X")) + t(0x72, t(0x98, "M1"))
+        val files = mapOf(0xD001 to fileA() + ByteArray(300), 0xD011 to optional + ByteArray(40))
+        for (route in RegistrationCard.ROUTES) {
+            val v = officialCard(route, files).read()
+            assertEquals("BG123AB", v.registrationNumber)
+            assertEquals("M1", v.category)
         }
-        assertEquals(RegistrationCard.EVL_AIDS[1], RegistrationCard(transport).selectApplication())
+    }
+
+    @Test fun lengthComesFromTheHeader() {
+        val file = fileA()
+        assertEquals(file.size, RegistrationCard.declaredLength((file + ByteArray(4)).copyOf(0x20)))
+        assertEquals(0, RegistrationCard.declaredLength(ByteArray(0x20)))
+        assertEquals("00A4040C10A000000077010800070000FE0000ADF2",
+            RegistrationCard.hex(RegistrationCard.selectByName(RegistrationCard.ROUTES[0].third, 0x0C)))
     }
 
     @Test fun noRegistrationApplication() {
