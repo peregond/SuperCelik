@@ -31,6 +31,7 @@ for ip in "$APP"/Contents/Resources/SerbiaID_SerbiaID.bundle/Contents/Info.plist
   [ -f "$ip" ] && $PB -c "Delete :CFBundleExecutable" "$ip" 2>/dev/null || true
 done
 bash scripts/compile-mac-icon.sh "$APP/Contents/Resources"
+bash scripts/localize-mac-name.sh "$APP/Contents/Resources"
 cp macos/PrivacyInfo.xcprivacy "$APP/Contents/Resources/PrivacyInfo.xcprivacy"
 
 PLIST="$APP/Contents/Info.plist"

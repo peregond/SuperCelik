@@ -2,8 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Super Čelik</string>
-    <key>CFBundleDisplayName</key><string>Super Čelik</string>
+    <!-- must match the file name SuperCelik.app; the shown name is in *.lproj/InfoPlist.strings (localize-mac-name.sh) -->
+    <key>CFBundleName</key><string>SuperCelik</string>
+    <key>CFBundleDisplayName</key><string>SuperCelik</string>
+    <key>LSHasLocalizedDisplayName</key><true/>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleIdentifier</key><string>app.supercelik</string>
     <key>CFBundleExecutable</key><string>SerbiaID</string>
     <key>CFBundlePackageType</key><string>APPL</string>
