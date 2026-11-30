@@ -85,6 +85,12 @@ What the sources say, and do not say:
 3. Health card: does a SELECT of the known ID-card and PKCS#15 AIDs succeed? What does the card expose without PIN?
 4. For both: status word of every command, so we can see where a PIN or authentication is demanded.
 
+### First real-card diagnostic log (registration card, app 1.7.0, USB reader on iOS)
+- ATR `3B9D188131FC358031C0694D54434F5373020502D4`; the historical bytes contain ASCII `MTCOS` (the chip operating system). **[CARD]**
+- SELECT MF `3F00`: `9000`, FCP returned. EF.DIR `2F00` and EF.ATR `2F01`: `6A82`. **[CARD]**
+- All five vehicle candidates, selected directly: `6A82`. The ID-card, PKCS#15 and health-card names: `6A82`. **[CARD]**
+- `A000000018434D00` had not been tried. Reading and diagnostics now also try the five candidates after selecting it (the health-card protocol selects a card manager before its applet). **Not confirmed on a card**; the next log decides.
+
 ## Implementation status (version 1.6.0)
 - **Vehicle registration card:** parser, reader and tests exist in C# (`windows/SerbiaID.Windows/Cards.cs`, `VehicleCard.cs`; Windows, Windows XP / 7, Linux), Swift (`Sources/SerbiaID/VehicleCard.swift`; macOS, iOS) and Kotlin (`android/.../VehicleCard.kt`). They show on the first tab, renamed "Card": one Read button recognises an eID card first, then tries the registration application. Tested on synthetic data only. **Not checked on a real card.** The issuer signature is not verified. iOS reads it over a USB reader only (the NFC application list in Info.plist would need the confirmed application name).
 - **Diagnostic mode** (`Diag.cs`, `CardDiag` in Swift and Kotlin): hidden in Settings (tap the version 5 times), `--diag [file]` on Windows and Linux. It selects the candidate applications and files, logs identifiers, sizes and status words and the structure (tags, lengths, kind of value) of what it can read, never a value, and sends no PIN command. A test checks that a planted value does not appear in the log.

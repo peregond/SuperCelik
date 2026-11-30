@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text;
 
 namespace SerbiaID;
@@ -16,6 +17,13 @@ public static class VehicleCard
         "F381000002534552564C040201",
     };
 
+    /// The other application names from the same SDK table ("eVL-001").
+    public static readonly string[] EvlAids = { "A0000000183414010065564C2D303031", "A00000001865564C2D303031" };
+
+    /// A card-manager style name from that table. The first real card (MTCOS chip) answered 6A82 to every name above when
+    /// selected directly, so they are tried once more after selecting this one. Unconfirmed.
+    public const string CardManagerAid = "A000000018434D00";
+
     /// EF.Registration_A/B/C (data, signature, issuer certificate); directive III.10 and MUP SDK table.
     public static readonly ushort[] DataFiles = { 0xD001, 0xD011, 0xD021 };
     public static readonly ushort[] SignatureFiles = { 0xE001, 0xE011, 0xE021 };
@@ -32,13 +40,18 @@ public static class VehicleCard
     /// Selects the registration application by trying the candidate names. Returns the name used, or null.
     public static string SelectApplication(CardSession s)
     {
-        foreach (var aid in CandidateAids)
+        var aids = CandidateAids.Concat(EvlAids).ToArray();
+        foreach (var aid in aids)
+            if (Selects(s, aid)) return aid;
+        foreach (var aid in aids)
         {
-            var r = s.Tx(Apdu(0, 0xA4, 4, 0, Compat.FromHex(aid)));
-            if (r.Sw == 0x9000 || r.Sw >> 8 == 0x61) return aid;
+            if (!Selects(s, CardManagerAid)) return null;   // again each time: a failed SELECT may not keep it
+            if (Selects(s, aid)) return aid;
         }
         return null;
     }
+
+    private static bool Selects(CardSession s, string aid) => s.TxFollow(Apdu(0, 0xA4, 4, 0, Compat.FromHex(aid))).Sw == 0x9000;
 
     /// SELECT an EF by identifier inside the current application and read it whole.
     /// The directive's form (P1=02, P2=04: return the FCP) first, then the two forms the ID card answers to.

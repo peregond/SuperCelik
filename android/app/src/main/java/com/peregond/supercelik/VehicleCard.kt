@@ -288,6 +288,11 @@ class RegistrationCard(private val transport: CardTransport) {
         /** Candidate application names: the ID-card scheme F381000002 + "SERVL" + 01 by analogy, the same as a prefix
          *  (ISO 7816-4 allows partial DF names with P2=00), and a longer form seen in the SDK. */
         val CANDIDATE_AIDS = listOf("F381000002534552564C01", "F381000002534552564C", "F381000002534552564C040201")
+        /** The other application names from the same SDK table ("eVL-001"). */
+        val EVL_AIDS = listOf("A0000000183414010065564C2D303031", "A00000001865564C2D303031")
+        /** A card-manager style name from that table. The first real card (MTCOS chip) answered 6A82 to every name above
+         *  when selected directly, so they are tried once more after selecting this one. Unconfirmed. */
+        const val CARD_MANAGER_AID = "A000000018434D00"
         val DATA_FILES = intArrayOf(0xD001, 0xD011, 0xD021)
 
         fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
@@ -319,12 +324,16 @@ class RegistrationCard(private val transport: CardTransport) {
     fun tx(apdu: ByteArray): Resp = transport.transmit(apdu)
 
     fun selectApplication(): String? {
-        for (aid in CANDIDATE_AIDS) {
-            val r = tx(apdu(0xA4, 0x04, 0x00, hex(aid)))
-            if (r.sw == 0x9000 || r.sw shr 8 == 0x61) return aid
+        val aids = CANDIDATE_AIDS + EVL_AIDS
+        for (aid in aids) if (selects(aid)) return aid
+        for (aid in aids) {
+            if (!selects(CARD_MANAGER_AID)) return null   // again each time: a failed SELECT may not keep it
+            if (selects(aid)) return aid
         }
         return null
     }
+
+    private fun selects(aid: String) = tx(apdu(0xA4, 0x04, 0x00, hex(aid))).sw == 0x9000
 
     /** SELECT an EF by identifier in the current application and read it whole. The directive's form (P1=02, P2=04: FCP
      *  returned) first, then the two forms the ID card answers to. */
@@ -402,6 +411,13 @@ object CardDiag {
             for ((n, a) in HEALTH) trySelect(card, n, a, HEALTH_FILES, out)
             l(""); l("== Vehicle registration candidates (unconfirmed names)")
             for ((n, a) in VEHICLE) trySelect(card, n, a, VEHICLE_FILES, out)
+            l(""); l("== Vehicle registration candidates after the card manager")
+            for ((n, a) in VEHICLE) {
+                val cm = card.tx(RegistrationCard.apdu(0xA4, 0x04, 0x00, RegistrationCard.hex(RegistrationCard.CARD_MANAGER_AID), 0))
+                l("SELECT card manager %s: SW=%04X fci=%dB".format(RegistrationCard.CARD_MANAGER_AID, cm.sw, cm.data.size))
+                if (cm.sw != 0x9000) break
+                trySelect(card, n, a, VEHICLE_FILES, out)
+            }
         } catch (e: Exception) { l("ERROR: ${e.javaClass.simpleName}: ${e.message}") }
         l(""); l("end")
         return out.joinToString("\n")

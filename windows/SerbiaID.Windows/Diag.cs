@@ -62,6 +62,15 @@ public static class CardDiag
 
                 L(""); L("== Vehicle registration candidates (unconfirmed names)");
                 foreach (var a in VehicleAids) TrySelect(s, L, a[0], a[1], true, VehicleFiles);
+
+                L(""); L("== Vehicle registration candidates after the card manager");
+                foreach (var a in VehicleAids)
+                {
+                    var cm = s.TxFollow(VehicleCard.Apdu(0, 0xA4, 4, 0, Compat.FromHex(VehicleCard.CardManagerAid), 0));
+                    L($"SELECT card manager {VehicleCard.CardManagerAid}: SW={cm.Sw:X4} fci={cm.Data.Length}B");
+                    if (cm.Sw != 0x9000) break;
+                    TrySelect(s, L, a[0], a[1], true, VehicleFiles);
+                }
             }
         }
         catch (Exception e) { L("ERROR: " + e.GetType().Name + ": " + e.Message); }
