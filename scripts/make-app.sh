@@ -24,6 +24,7 @@ cp "$BIN_DIR/SerbiaID" "$APP/Contents/MacOS/SerbiaID"
 # SwiftPM resource bundle (contains the MUP CA certificates)
 cp -R "$BIN_DIR"/SerbiaID_SerbiaID.bundle "$APP/Contents/Resources/"
 bash scripts/compile-mac-icon.sh "$APP/Contents/Resources"
+bash scripts/localize-mac-name.sh "$APP/Contents/Resources"
 sed "s/__VERSION__/$VERSION/g" scripts/Info.plist > "$APP/Contents/Info.plist"
 
 # CryptoTokenKit extension: makes the eID / token certificates visible in the macOS keychain,

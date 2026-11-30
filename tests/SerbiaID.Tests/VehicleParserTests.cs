@@ -155,6 +155,7 @@ public class VehicleParserTests
     }
 }
 
+[Collection("Loc.Current")]
 public class VehicleRowsAndTextTests
 {
     [Fact]
