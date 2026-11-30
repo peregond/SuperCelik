@@ -6,16 +6,60 @@ final class VehicleParserTests: XCTestCase {
     func t(_ tag: Int, _ s: String) -> [UInt8] { Ber.build(tag, Array(s.utf8)) }
     func t(_ tag: Int, _ children: [UInt8]...) -> [UInt8] { Ber.build(tag, children.flatMap { $0 }) }
 
-    /// Hypothesis from the first real-card log: the application may be selectable only after the card manager.
-    func testSelectsTheApplicationAfterTheCardManager() throws {
-        var previous = ""
-        let card = RegistrationCard { apdu in
-            let aid = RegistrationCard.hex(Array(apdu[5..<5 + Int(apdu[4])]))
-            let ok = aid == RegistrationCard.cardManagerAid || (aid == RegistrationCard.evlAids[1] && previous == RegistrationCard.cardManagerAid)
-            previous = aid
-            return ([], ok ? 0x9000 : 0x6A82)
+    /// A fake card behaving as MUP's reader expects: the application opens only after the three SELECTs of one sequence,
+    /// in order, without Le and with the right P2; a file is selected without Le and the card answers nothing about its
+    /// size; READ BINARY past the end of a file fails.
+    private func officialCard(_ route: RegistrationCard.Route, files: [UInt16: [UInt8]] = [:]) -> RegistrationCard {
+        let steps: [(String, UInt8)] = [(route.manager, 0x00), (route.second, 0x00), (route.third, 0x0C)]
+        var done = 0
+        var current: [UInt8]?
+        return RegistrationCard { apdu in
+            if apdu[1] == 0xA4 && apdu[2] == 0x04 {
+                guard apdu.count == 5 + Int(apdu[4]) else { return ([], 0x6700) }
+                let name = RegistrationCard.hex(Array(apdu[5...]))
+                if name == steps[0].0 && apdu[3] == steps[0].1 { done = 1; return ([], 0x9000) }
+                if done > 0 && done < 3 && name == steps[done].0 && apdu[3] == steps[done].1 { done += 1; return ([], 0x9000) }
+                return ([], 0x6A82)
+            }
+            if apdu[1] == 0xA4 {
+                guard done == 3, apdu[2] == 0x02, apdu[3] == 0x04, apdu.count == 7 else { return ([], 0x6A82) }
+                current = files[UInt16(apdu[5]) << 8 | UInt16(apdu[6])]
+                return ([], current == nil ? 0x6A82 : 0x9000)
+            }
+            guard let file = current else { return ([], 0x6986) }
+            let offset = Int(apdu[2]) << 8 | Int(apdu[3]), length = Int(apdu[4])
+            guard offset + length <= file.count else { return ([], 0x6B00) }
+            return (Array(file[offset..<offset + length]), 0x9000)
         }
-        XCTAssertEqual(try card.selectApplication(), RegistrationCard.evlAids[1])
+    }
+
+    func testOpensAndReadsWithEachSequenceOfTheOfficialReader() throws {
+        let optional = t(0x78, t(0x4F, "AID-TEST")) + t(0x72, t(0x98, "M1"))
+        let files: [UInt16: [UInt8]] = [0xD001: fileA() + [UInt8](repeating: 0, count: 300), 0xD011: optional + [UInt8](repeating: 0, count: 40)]
+        for route in RegistrationCard.routes {
+            let v = try officialCard(route, files: files).read()
+            XCTAssertEqual(v.registrationNumber, "BG123AB", route.manager)
+            XCTAssertEqual(v.category, "M1", route.manager)
+        }
+    }
+
+    func testSequencesAreThoseOfTheOfficialReader() {
+        XCTAssertEqual(RegistrationCard.routes.map(\.manager), ["A0000001510000", "A000000003000000", "A000000018434D00"])
+        XCTAssertEqual(RegistrationCard.hex(RegistrationCard.selectByName(RegistrationCard.routes[0].third, p2: 0x0C)),
+                       "00A4040C10A000000077010800070000FE0000ADF2")
+    }
+
+    func testLengthComesFromTheHeader() {
+        let file = fileA()
+        XCTAssertEqual(RegistrationCard.declaredLength(Array((file + [0, 0, 0, 0]).prefix(0x20))), file.count)
+        XCTAssertEqual(RegistrationCard.declaredLength([UInt8](repeating: 0, count: 0x20)), 0)
+        XCTAssertEqual(RegistrationCard.declaredLength([0x71, 0x82]), 0)
+    }
+
+    func testDiagnosticsLogEverySequenceAndPartialNames() {
+        let log = CardDiag.run(atr: nil, appVersion: "t", reader: "t") { _ in ([], 0x6A82) }
+        for route in RegistrationCard.routes { XCTAssertTrue(log.contains("SELECT \(route.manager) P2=00: SW=6A82"), route.manager) }
+        for prefix in RegistrationCard.partialPrefixes { XCTAssertTrue(log.contains("SELECT partial \(prefix) first: SW=6A82"), prefix) }
     }
 
     func testNoApplicationWhenNothingIsSelectable() throws {

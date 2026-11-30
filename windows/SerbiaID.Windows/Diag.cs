@@ -15,15 +15,6 @@ public static class CardDiag
         new[] { "PKCS15", "A000000063504B43532D3135" },
     };
 
-    private static readonly string[][] VehicleAids =
-    {
-        new[] { "VL full (SERVL+01)", "F381000002534552564C01" },
-        new[] { "VL prefix (SERVL)", "F381000002534552564C" },
-        new[] { "VL (SERVL+040201)", "F381000002534552564C040201" },
-        new[] { "eVL-001 (long)", "A0000000183414010065564C2D303031" },
-        new[] { "eVL-001", "A00000001865564C2D303031" },
-    };
-
     // health insurance card (KZO): applet names recovered from the official reader, see docs/health-card-protocol.md
     private static readonly string[][] HealthAids =
     {
@@ -60,22 +51,41 @@ public static class CardDiag
                 L(""); L("== Health insurance card (KZO), names from the official reader, not yet seen on a real card");
                 foreach (var a in HealthAids) TrySelect(s, L, a[0], a[1], true, HealthFiles);
 
-                L(""); L("== Vehicle registration candidates (unconfirmed names)");
-                foreach (var a in VehicleAids) TrySelect(s, L, a[0], a[1], true, VehicleFiles);
+                L(""); L("== Vehicle registration: the three sequences of MUP's reader");
+                foreach (var route in VehicleCard.Routes) TryRoute(s, L, route);
 
-                L(""); L("== Vehicle registration candidates after the card manager");
-                foreach (var a in VehicleAids)
-                {
-                    var cm = s.TxFollow(VehicleCard.Apdu(0, 0xA4, 4, 0, Compat.FromHex(VehicleCard.CardManagerAid), 0));
-                    L($"SELECT card manager {VehicleCard.CardManagerAid}: SW={cm.Sw:X4} fci={cm.Data.Length}B");
-                    if (cm.Sw != 0x9000) break;
-                    TrySelect(s, L, a[0], a[1], true, VehicleFiles);
-                }
+                L(""); L("== Partial names (SELECT by the beginning of a name: first, then next occurrences)");
+                foreach (var prefix in VehicleCard.PartialPrefixes) SelectPartial(s, L, prefix);
             }
         }
         catch (Exception e) { L("ERROR: " + e.GetType().Name + ": " + e.Message); }
         L(""); L("end");
         return sb.ToString();
+    }
+
+    private static void TryRoute(CardSession s, Action<string> L, VehicleCard.Route route)
+    {
+        L("sequence " + route.Manager);
+        foreach (var (aid, p2) in new[] { (route.Manager, (byte)0x00), (route.Second, (byte)0x00), (route.Third, (byte)0x0C) })
+        {
+            var r = s.TxFollow(VehicleCard.SelectByName(aid, p2));
+            L($"  SELECT {aid} P2={p2:X2}: SW={r.Sw:X4} data={r.Data.Length}B");
+            if (r.Sw != 0x9000) return;
+            if (r.Data.Length > 0) Dump(r.Data, L, "    fci ", true);
+        }
+        foreach (var fid in VehicleFiles) ProbeFile(s, L, fid);
+    }
+
+    private static void SelectPartial(CardSession s, Action<string> L, string prefix)
+    {
+        for (int n = 0; n < 5; n++)
+        {
+            var r = s.TxFollow(VehicleCard.Apdu(0, 0xA4, 4, (byte)(n == 0 ? 0x00 : 0x02), Compat.FromHex(prefix), 0));
+            L($"SELECT partial {prefix} {(n == 0 ? "first" : "next")}: SW={r.Sw:X4} fci={r.Data.Length}B");
+            if (r.Sw != 0x9000) return;
+            if (r.Data.Length > 0) Dump(r.Data, L, "  fci ", true);
+            foreach (var fid in VehicleFiles) ProbeFile(s, L, fid);
+        }
     }
 
     private static void TrySelect(CardSession s, Action<string> L, string name, string aid, bool probeFiles, ushort[] files)
@@ -91,13 +101,12 @@ public static class CardDiag
     private static void ProbeFile(CardSession s, Action<string> L, ushort fid)
     {
         var id = new[] { (byte)(fid >> 8), (byte)fid };
-        (byte, byte)[] forms = { (0x02, 0x04), (0x00, 0x00), (0x00, 0x0C) };
         byte[] fcp = null; bool ok = false;
         var sws = new List<string>();
-        foreach (var f in forms)
+        foreach (var f in VehicleCard.FileSelectForms)
         {
-            var r = s.TxFollow(VehicleCard.Apdu(0, 0xA4, f.Item1, f.Item2, id, f.Item2 == 0x0C ? (int?)null : 0));
-            sws.Add($"P1={f.Item1:X2}P2={f.Item2:X2}:{r.Sw:X4}");
+            var r = s.TxFollow(VehicleCard.Apdu(0, 0xA4, f.P1, f.P2, id, f.Le ? 0 : (int?)null));
+            sws.Add($"P1={f.P1:X2}P2={f.P2:X2}{(f.Le ? " Le" : "")}:{r.Sw:X4}");
             if (r.Sw == 0x9000) { ok = true; fcp = r.Data; break; }
         }
         L($"  file {fid:X4}: select {string.Join(" ", sws.ToArray())}");
@@ -106,7 +115,18 @@ public static class CardDiag
         if (fcp.Length > 0) Dump(fcp, L, "    fcp ", true);
         L($"    size from fcp: {(size > 0 ? size.ToString() : "n/a")}");
         var o = new List<byte>();
-        int limit = size > 0 ? Math.Min(size, 8192) : 4096; int lastSw = 0x9000;
+        int told = size, lastSw = 0x9000;
+        if (told == 0)
+        {
+            var head = s.Tx(VehicleCard.Apdu(0, 0xB0, 0, 0, null, 0x20));
+            if (head.Sw == 0x9000)
+            {
+                o.AddRange(head.Data);
+                told = VehicleCard.DeclaredLength(head.Data);
+                L($"    length from the header: {(told > 0 ? told.ToString() : "n/a")}");
+            }
+        }
+        int limit = told > 0 ? Math.Min(told, 8192) : 4096;
         while (o.Count < limit)
         {
             var r = s.Tx(VehicleCard.Apdu(0, 0xB0, (byte)(o.Count >> 8), (byte)o.Count, null, Math.Min(0xE0, limit - o.Count)));
