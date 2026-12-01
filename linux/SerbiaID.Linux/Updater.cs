@@ -182,7 +182,7 @@ public static class Updater
         foreach (var f in manifest.files)
         {
             var dest = Path.GetFullPath(Path.Combine(baseDir, f.p));
-            if (f.p.Contains("..") || Path.IsPathRooted(f.p) || !dest.StartsWith(baseDir)) throw new InvalidOperationException("unsafe path in manifest");
+            if (f.p.Contains("..") || Path.IsPathRooted(f.p) || !dest.StartsWith(baseDir, StringComparison.Ordinal)) throw new InvalidOperationException("unsafe path in manifest");
             if (!File.Exists(dest) || new FileInfo(dest).Length != f.n || !Sha(dest).Equals(f.s, StringComparison.OrdinalIgnoreCase)) changed.Add(f);
         }
 

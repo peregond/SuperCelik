@@ -45,6 +45,8 @@ jobs:
     # Compile and layout check of the Mac App Store variant (sandbox entitlements, no updater); the ad-hoc signed
     # app is not uploadable. The real signed package comes from the "App Store (macOS)" workflow.
     runs-on: xcode-27
+    permissions:
+      contents: read   # this job publishes nothing
     steps:
       - uses: actions/checkout@v4
       - name: Build the App Store variant (ad-hoc signed)
@@ -116,7 +118,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0-${GITHUB_SHA::7}"; fi
           echo "v=$v" >> "$GITHUB_OUTPUT"
       - name: Publish (self-contained, x64)
-        run: dotnet publish windows/SerbiaID.Windows -c Release -r win-x64 --self-contained -p:Version=${{ steps.ver.outputs.v }} -o dist/win-x64
+        run: dotnet publish windows/SerbiaID.Windows -c Release -r win-x64 --self-contained -p:Version=${{ steps.ver.outputs.v }} -p:DebugType=None -p:DebugSymbols=false -o dist/win-x64
       - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
         with:
           arch: x64
@@ -407,6 +409,18 @@ jobs:
           gradle -p android assembleRelease --no-daemon -PappVersion=${{ steps.ver.outputs.v }} -PappVersionCode=${{ steps.ver.outputs.code }}
           mkdir -p dist
           cp android/app/build/outputs/apk/release/*.apk "dist/SuperCelik-${{ steps.ver.outputs.v }}-android.apk"
+      - name: Check that R8 kept what is reached by name
+        # usage.txt lists everything R8 removed: the TLS signer and BouncyCastle's provider must not be in it,
+        # and the APK must still hold the CA certificates and no Mac/iPhone mascot PNGs
+        run: |
+          u=android/app/build/outputs/mapping/release/usage.txt
+          test -s "$u"
+          for c in com.peregond.supercelik.CardSignatureSpi com.peregond.supercelik.CardKeyProvider com.peregond.supercelik.CardPrivateKey org.bouncycastle.jce.provider.BouncyCastleProvider; do
+            if grep -qxF "$c" "$u"; then echo "::error::R8 removed $c"; exit 1; fi   # a removed class is a line of its own, its members are indented below it
+          done
+          apk=$(ls dist/*.apk)
+          unzip -l "$apk" | grep -q 'assets/CA/.*\.crt' || { echo "::error::the CA certificates are missing from the APK"; exit 1; }
+          if unzip -l "$apk" | grep -q 'assets/Mascots/'; then echo "::error::the Mac/iPhone mascot PNGs are in the APK"; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: SuperCelik-android

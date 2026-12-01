@@ -76,6 +76,33 @@ enum Updater {
         }
     }
 
+    /// The installer script. The new app is copied next to the old one, checked (valid signature, the same bundle
+    /// identifier) and only then swapped in with two renames; if anything fails the old app stays where it was.
+    /// $1 = dmg, $2 = the running .app, $3 = its bundle identifier.
+    static let installScript = """
+    #!/bin/sh
+    sleep 1
+    MNT=$(mktemp -d /tmp/supercelik.XXXXXX) || exit 1
+    STAGE="$(dirname "$2")/.SuperCelik-update.$$"
+    OLD="$(dirname "$2")/.SuperCelik-old.$$"
+    cleanup() { rm -rf "$STAGE"; hdiutil detach -quiet "$MNT" 2>/dev/null; rmdir "$MNT" 2>/dev/null; }
+    fail() { cleanup; open "$2"; exit 1; }
+    hdiutil attach -nobrowse -quiet -readonly -mountpoint "$MNT" "$1" || fail
+    NEW=$(ls -d "$MNT"/*.app 2>/dev/null | head -n 1)
+    [ -n "$NEW" ] || fail
+    cp -R "$NEW" "$STAGE" || fail
+    codesign --verify --deep --strict "$STAGE" || fail
+    ID=$(codesign -dv "$STAGE" 2>&1 | sed -n 's/^Identifier=//p')
+    [ -z "$3" ] || [ "$ID" = "$3" ] || fail
+    xattr -dr com.apple.quarantine "$STAGE"
+    mv "$2" "$OLD" || fail
+    if ! mv "$STAGE" "$2"; then mv "$OLD" "$2"; fail; fi
+    rm -rf "$OLD"
+    cleanup
+    rm -f "$1"
+    open "$2"
+    """
+
     /// Downloads the .dmg, verifies it, replaces the running .app and relaunches it.
     /// If the app is not in a writable location the .dmg is just opened (drag to Applications).
     @MainActor static func install(_ info: UpdateInfo) async throws {
@@ -98,22 +125,11 @@ enum Updater {
         guard writable else { NSWorkspace.shared.open(dmg); return }
 
         let script = dir.appendingPathComponent("install.sh")
-        try """
-        #!/bin/sh
-        # $1 = dmg, $2 = destination .app
-        sleep 1
-        MNT=$(mktemp -d /tmp/supercelik.XXXXXX)
-        hdiutil attach -nobrowse -quiet -mountpoint "$MNT" "$1" || exit 1
-        NEW=$(ls -d "$MNT"/*.app | head -n 1)
-        rm -rf "$2" && cp -R "$NEW" "$2"
-        xattr -dr com.apple.quarantine "$2"
-        hdiutil detach -quiet "$MNT"
-        open "$2"
-        """.write(to: script, atomically: true, encoding: .utf8)
+        try installScript.write(to: script, atomically: true, encoding: .utf8)
 
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = [script.path, dmg.path, app.path]
+        p.arguments = [script.path, dmg.path, app.path, Bundle.main.bundleIdentifier ?? ""]
         try p.run()
         NSApp.terminate(nil)
     }

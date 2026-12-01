@@ -22,6 +22,7 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        PrivateTemp.Cleanup();   // PDFs of a previous run that did not close properly
         if (args.Contains("--selftest"))
         {
             // the install folder (/opt/supercelik) is not writable for a normal user: write to the current folder then, or to the path given after --selftest

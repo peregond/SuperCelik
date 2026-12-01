@@ -44,7 +44,7 @@ internal sealed class PreviewWindow : Window
     {
         try
         {
-            var path = Path.Combine(Path.GetTempPath(), $"SuperCelik-{Environment.UserName}-{Guid.NewGuid():N}.pdf");
+            var path = PrivateTemp.NewPdfPath();   // user-only folder and file; removed when the app closes
             PdfWriter.SaveSheet(_build(793.7, 1122.5), path);
             Process.Start(new ProcessStartInfo("xdg-open", new[] { path }) { UseShellExecute = false });
         }

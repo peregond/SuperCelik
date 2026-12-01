@@ -32,7 +32,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 drops the thousands of unused Material icons and the other unused code (the APK was 15 MB);
+            // proguard-rules.pro keeps what is looked up by name (BouncyCastle, the card key provider)
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }
     }
@@ -41,6 +45,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    // the mascot PNGs in the shared resources are for the Mac and iPhone apps; Android has its own WebP files in res/drawable-nodpi
+    androidResources { ignoreAssetsPattern = "Mascots" }
     buildFeatures { compose = true }
 
     packaging {

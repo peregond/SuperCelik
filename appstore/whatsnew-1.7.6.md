@@ -1,6 +1,6 @@
-# What's New, version 1.7.5
+# What's New, version 1.7.6
 
-Draft for App Store review, seven languages of the store page. Live before it: iOS 1.7.4 and macOS 1.7.4 (2026-11-30 / 2026-12-01).
+Draft for App Store review, seven languages of the store page. Live before it: iOS 1.7.4 and macOS 1.7.4. 1.7.5 was only a TestFlight build, so these texts also carry what it fixed.
 Confirmed by a tester on a real health card and a real vehicle card on iOS 1.7.5 (TestFlight build 23) with a USB reader, 2026-12-01.
 The macOS text has the same two points as iOS: the vehicle fix and the health card PDF are in both.
 
