@@ -127,9 +127,14 @@ const APPS={windows:"Windows",linux:"Linux",macos:"macOS",ios:"iOS / iPadOS",and
 const ALL=Object.keys(APPS);
 // [version, date, [[apps, ru, en, sr], ...]]. Newest first. "next" = not released yet.
 const LOG=[
-["1.7.4","2026-11-30",[
- [ALL,"Саобраћајна дозвола (тестовый режим): исправили ошибки, теперь должно работать лучше.","Vehicle registration card (test mode): we fixed bugs, it should work better now.","Saobraćajna dozvola (probni režim): ispravili smo greške, sada bi trebalo da radi bolje."],
+["1.7.5","2026-12-01",[
+ [ALL,"Саобраћајна дозвола теперь открывается так же, как в официальной программе МУП: приложение пробует три известные последовательности выбора приложения на карте. Проверено на реальной карте на iPhone с USB-считывателем: карта читается. В остальных версиях код тот же, но на реальных картах они пока не проверялись.","The vehicle registration card is now opened the way MUP's official program opens it: the app tries the three known ways of selecting the application on the card. Checked on a real card on an iPhone with a USB reader: the card reads. The other versions use the same code but have not been tried on real cards yet.","Saobraćajna dozvola se sada otvara na isti način kao u zvaničnom MUP-ovom programu: aplikacija pokušava tri poznata načina biranja aplikacije na kartici. Provereno na pravoj kartici na iPhone-u sa USB čitačem: kartica se čita. U ostalim verzijama kod je isti, ali na pravim karticama još nisu isprobane."],
+ [ALL,"Карту медицинского страхования можно сохранить в PDF и распечатать теми же кнопками, что и удостоверение личности. Чтение этой карты проверено на реальной карте на iPhone.","The health insurance card can be saved as a PDF and printed with the same buttons as the ID card. Reading this card has been checked on a real card on an iPhone.","Kartica zdravstvenog osiguranja se može sačuvati kao PDF i odštampati istim dugmadima kao lična karta. Čitanje ove kartice provereno je na pravoj kartici na iPhone-u."],
+ [["macos"],"Исправлено название приложения в Dock и Finder: оно показывается как «Super Čelik» (по-русски «Супер Челик»), а не как имя файла.","Fixed the app name in the Dock and Finder: it shows as “Super Čelik” instead of the file name.","Ispravljen je naziv aplikacije u Dock-u i Finder-u: prikazuje se kao „Super Čelik” umesto imena fajla."],
  [["ios","macos"],"Новая иконка приложения в стиле Liquid Glass.","New Liquid Glass app icon.","Nova Liquid Glass ikona aplikacije."],
+]],
+["1.7.4","2026-11-30",[
+ [["ios","macos"],"Новая иконка приложения в стиле Liquid Glass. Для саобраћајной дозволы в этой версии добавлена попытка открыть карту через менеджер карты; на реальной карте это не помогло, исправление вышло в 1.7.5.","New Liquid Glass app icon. This version also tried opening the vehicle registration card through the card manager; on a real card that did not help, and the fix came in 1.7.5.","Nova Liquid Glass ikona aplikacije. U ovoj verziji je dodat i pokušaj otvaranja saobraćajne dozvole preko menadžera kartice; na pravoj kartici to nije pomoglo, a ispravka je stigla u 1.7.5."],
  [["macos"],"Исправили название приложения в Dock и Finder.","Fixed the app name in the Dock and Finder.","Ispravili smo naziv aplikacije u Dock-u i Finder-u."],
 ]],
 ["1.7.3","2026-11-25",[
