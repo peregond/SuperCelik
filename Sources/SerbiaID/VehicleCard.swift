@@ -273,21 +273,32 @@ enum VehicleRows {
 // MARK: - Reading over any APDU channel
 
 /// Reads the registration card through an APDU channel (PC/SC on the Mac, USB reader on iOS).
-/// The application name is NOT published; the candidates come from analysing MUP's own SDK binary and are unconfirmed.
+/// The application names are not published; the way to open it comes from static analysis of MUP's own reader library and
+/// has not been confirmed on a card yet.
 final class RegistrationCard {
     typealias Response = (data: [UInt8], sw: UInt16)
     private let transmit: ([UInt8]) throws -> Response
     init(transmit: @escaping ([UInt8]) throws -> Response) { self.transmit = transmit }
 
-    /// Candidate application names, in this order: the ID-card scheme F381000002 + "SERVL" + 01 by analogy,
-    /// the same as a prefix (ISO 7816-4 allows partial DF names with P2=00), and a longer form seen in the SDK.
-    static let candidateAids = ["F381000002534552564C01", "F381000002534552564C", "F381000002534552564C040201"]
-    /// The other application names from the same SDK table ("eVL-001").
-    static let evlAids = ["A0000000183414010065564C2D303031", "A00000001865564C2D303031"]
-    /// A card-manager style name from that table. The first real card (MTCOS chip) answered 6A82 to every name above when
-    /// selected directly, so they are tried once more after selecting this one. Unconfirmed.
-    static let cardManagerAid = "A000000018434D00"
+    /// One way MUP's own reader opens the card: three SELECTs by name in a row. `third` is sent with P2=0C.
+    struct Route { let manager: String; let second: String; let third: String }
+    /// The three ways, in the order the reader tries them: the first whose manager can be selected is the card's.
+    /// Taken from static analysis of MUP's eVehicleRegistrationAPI.dll (docs/cards-research.md).
+    static let routes = [
+        Route(manager: "A0000001510000", second: "A000000077010800070000FE00000100", third: "A000000077010800070000FE0000ADF2"),
+        Route(manager: "A000000003000000", second: "F381000002534552564C040201", third: "A000000077010800070000FE0000ADF2"),
+        Route(manager: "A000000018434D00", second: "A0000000183414010065564C2D303031", third: "A00000001865564C2D303031"),
+    ]
+    /// Beginnings of those names, for the diagnostics only: the first real card's ATR says it selects by partial name.
+    static let partialPrefixes = ["F381000002", "A000000077", "A000000018", "A000000003", "A000000151"]
     static let dataFiles: [UInt16] = [0xD001, 0xD011, 0xD021]
+    /// SELECT forms for a file, as (P1, P2, send Le). MUP's reader sends the first one; the others are fallbacks.
+    static let fileSelectForms: [(UInt8, UInt8, Bool)] = [(0x02, 0x04, false), (0x02, 0x04, true), (0x00, 0x00, true), (0x00, 0x0C, false)]
+    /// MUP's reader reads this much first to learn how long the file is.
+    static let headerLength = 0x20
+
+    /// SELECT by name the way MUP's reader sends it: no Le.
+    static func selectByName(_ aid: String, p2: UInt8) -> [UInt8] { apdu(0xA4, 0x04, p2, bytes(hex: aid)) }
 
     static func bytes(hex: String) -> [UInt8] {
         var out: [UInt8] = []; var i = hex.startIndex
@@ -318,19 +329,55 @@ final class RegistrationCard {
         return (data, r.sw)
     }
 
+    /// Opens the registration application with the first of the three sequences the card accepts completely.
+    /// Only SELECT is sent: nothing is authenticated or written. Returns the last name selected, or nil.
     func selectApplication() throws -> String? {
-        let aids = Self.candidateAids + Self.evlAids
-        for aid in aids where try selects(aid) { return aid }
-        for aid in aids {
-            guard try selects(Self.cardManagerAid) else { return nil }   // again each time: a failed SELECT may not keep it
-            if try selects(aid) { return aid }
+        for route in Self.routes {
+            if try selects(route.manager), try selects(route.second), try selects(route.third, p2: 0x0C) { return route.third }
         }
         return nil
     }
 
-    private func selects(_ aid: String) throws -> Bool {
-        let r = try tx(Self.apdu(0xA4, 0x04, 0x00, Self.bytes(hex: aid)))
-        return r.sw == 0x9000
+    private func selects(_ aid: String, p2: UInt8 = 0x00) throws -> Bool {
+        try tx(Self.selectByName(aid, p2: p2)).sw == 0x9000
+    }
+
+    /// SELECT an EF, trying the forms in order. `fcp` is what the card answered with (often nothing), nil = refused.
+    private func selectFile(_ fid: UInt16) throws -> (fcp: [UInt8]?, sw: UInt16) {
+        let id = [UInt8(fid >> 8), UInt8(fid & 0xFF)]
+        var sw: UInt16 = 0
+        for (p1, p2, le) in Self.fileSelectForms {
+            let r = try tx(Self.apdu(0xA4, p1, p2, id, le: le ? 0 : nil))
+            sw = r.sw
+            if r.sw == 0x9000 { return (r.data, sw) }
+        }
+        return (nil, sw)
+    }
+
+    /// Length of a file's content told by its first bytes: the BER objects one after another, up to the zero padding.
+    /// 0 = cannot tell.
+    static func declaredLength(_ head: [UInt8]) -> Int {
+        var pos = 0, end = 0
+        while pos < head.count {
+            let first = head[pos]
+            if first == 0x00 || first == 0xFF { break }
+            pos += 1
+            if first & 0x1F == 0x1F {
+                while pos < head.count && head[pos] & 0x80 != 0 { pos += 1 }
+                pos += 1
+            }
+            guard pos < head.count else { return 0 }
+            var length = Int(head[pos]); pos += 1
+            if length >= 0x80 {
+                let n = length & 0x7F
+                guard (1...2).contains(n), pos + n <= head.count else { return 0 }
+                length = 0
+                for _ in 0..<n { length = length << 8 | Int(head[pos]); pos += 1 }
+            }
+            pos += length
+            end = pos
+        }
+        return end <= 8192 ? end : 0
     }
 
     /// File size from the FCP/FCI: tag 80 or 81 (also inside 62 / 6F). 0 = not given.
@@ -346,20 +393,19 @@ final class RegistrationCard {
         return find(t)
     }
 
-    /// SELECT an EF by identifier in the current application and read it whole. The directive's form (P1=02, P2=04: FCP
-    /// returned) first, then the two forms the ID card answers to.
+    /// SELECT an EF by identifier in the current application and read it whole.
     func readEF(_ fid: UInt16) throws -> [UInt8] {
-        let id = [UInt8(fid >> 8), UInt8(fid & 0xFF)]
-        var fcp: [UInt8]?; var sw: UInt16 = 0
-        for (p1, p2) in [(UInt8(0x02), UInt8(0x04)), (0x00, 0x00), (0x00, 0x0C)] {
-            let r = try tx(Self.apdu(0xA4, p1, p2, id, le: p2 == 0x0C ? nil : 0))
-            sw = r.sw
-            if r.sw == 0x9000 { fcp = r.data; break }
-        }
-        guard let fcp else { throw CardError.pcsc(Int32(sw), "Select file") }
-        let size = Self.fcpSize(fcp)
-        let limit = size > 0 ? size : 4096
+        let selected = try selectFile(fid)
+        guard let fcp = selected.fcp else { throw CardError.pcsc(Int32(selected.sw), "Select file") }
+        var size = Self.fcpSize(fcp)
         var o: [UInt8] = []
+        if size == 0 {
+            let head = try transmit(Self.apdu(0xB0, 0, 0, le: UInt8(Self.headerLength)))
+            if head.sw != 0x9000 && head.sw >> 8 != 0x62 { throw CardError.pcsc(Int32(head.sw), "Read binary") }
+            o = head.data
+            size = Self.declaredLength(o)
+        }
+        let limit = size > 0 ? size : 4096
         while o.count < limit {
             let n = min(0xE0, limit - o.count)
             let r = try transmit(Self.apdu(0xB0, UInt8(o.count >> 8), UInt8(o.count & 0xFF), le: UInt8(n)))
@@ -370,7 +416,7 @@ final class RegistrationCard {
             o += r.data
             if r.data.isEmpty { break }
         }
-        return o
+        return Array(o.prefix(limit))
     }
 
     func read() throws -> VehicleData {
@@ -392,11 +438,6 @@ enum CardDiag {
     private static let knownAids: [(String, String)] = [
         ("SERID", "F381000002534552494401"), ("SERIF", "F381000002534552494601"),
         ("SERRP", "F381000002534552525001"), ("PKCS15", "A000000063504B43532D3135"),
-    ]
-    private static let vehicleAids: [(String, String)] = [
-        ("VL full (SERVL+01)", "F381000002534552564C01"), ("VL prefix (SERVL)", "F381000002534552564C"),
-        ("VL (SERVL+040201)", "F381000002534552564C040201"),
-        ("eVL-001 (long)", "A0000000183414010065564C2D303031"), ("eVL-001", "A00000001865564C2D303031"),
     ]
     // health insurance card (KZO): applet names recovered from the official reader, see docs/health-card-protocol.md
     private static let healthAids: [(String, String)] = [
@@ -423,15 +464,10 @@ enum CardDiag {
             for (n, a) in knownAids { trySelect(card, n, a, nil, &out) }
             L(""); L("== Health insurance card (KZO), names from the official reader, not yet seen on a real card")
             for (n, a) in healthAids { trySelect(card, n, a, healthFiles, &out) }
-            L(""); L("== Vehicle registration candidates (unconfirmed names)")
-            for (n, a) in vehicleAids { trySelect(card, n, a, vehicleFiles, &out) }
-            L(""); L("== Vehicle registration candidates after the card manager")
-            for (n, a) in vehicleAids {
-                let cm = try card.tx(RegistrationCard.apdu(0xA4, 0x04, 0x00, RegistrationCard.bytes(hex: RegistrationCard.cardManagerAid), le: 0))
-                L("SELECT card manager \(RegistrationCard.cardManagerAid): SW=\(sw(cm.sw)) fci=\(cm.data.count)B")
-                if cm.sw != 0x9000 { break }
-                trySelect(card, n, a, vehicleFiles, &out)
-            }
+            L(""); L("== Vehicle registration: the three sequences of MUP's reader")
+            for route in RegistrationCard.routes { try tryRoute(card, route, &out) }
+            L(""); L("== Partial names (SELECT by the beginning of a name: first, then next occurrences)")
+            for prefix in RegistrationCard.partialPrefixes { try selectPartial(card, prefix, &out) }
         } catch { L("ERROR: \(error.localizedDescription)") }
         L(""); L("end")
         return out.joined(separator: "\n")
@@ -449,12 +485,33 @@ enum CardDiag {
         } catch { out.append("SELECT \(name): \(error.localizedDescription)") }
     }
 
+    private static func tryRoute(_ card: RegistrationCard, _ route: RegistrationCard.Route, _ out: inout [String]) throws {
+        out.append("sequence \(route.manager)")
+        for (aid, p2) in [(route.manager, UInt8(0x00)), (route.second, 0x00), (route.third, 0x0C)] {
+            let r = try card.tx(RegistrationCard.selectByName(aid, p2: p2))
+            out.append(String(format: "  SELECT %@ P2=%02X: SW=%04X data=%dB", aid, p2, r.sw, r.data.count))
+            guard r.sw == 0x9000 else { return }
+            if !r.data.isEmpty { dump(r.data, "    fci ", true, &out) }
+        }
+        for fid in vehicleFiles { probeFile(card, fid, &out) }
+    }
+
+    private static func selectPartial(_ card: RegistrationCard, _ prefix: String, _ out: inout [String]) throws {
+        for n in 0..<5 {
+            let r = try card.tx(RegistrationCard.apdu(0xA4, 0x04, n == 0 ? 0x00 : 0x02, RegistrationCard.bytes(hex: prefix), le: 0))
+            out.append("SELECT partial \(prefix) \(n == 0 ? "first" : "next"): SW=\(sw(r.sw)) fci=\(r.data.count)B")
+            guard r.sw == 0x9000 else { return }
+            if !r.data.isEmpty { dump(r.data, "  fci ", true, &out) }
+            for fid in vehicleFiles { probeFile(card, fid, &out) }
+        }
+    }
+
     private static func probeFile(_ card: RegistrationCard, _ fid: UInt16, _ out: inout [String]) {
         let id = [UInt8(fid >> 8), UInt8(fid & 0xFF)]
         var fcp: [UInt8]?; var tried: [String] = []
-        for (p1, p2) in [(UInt8(0x02), UInt8(0x04)), (0x00, 0x00), (0x00, 0x0C)] {
-            guard let r = try? card.tx(RegistrationCard.apdu(0xA4, p1, p2, id, le: p2 == 0x0C ? nil : 0)) else { tried.append("P1=\(p1)P2=\(p2):err"); continue }
-            tried.append(String(format: "P1=%02XP2=%02X:%04X", p1, p2, r.sw))
+        for (p1, p2, le) in RegistrationCard.fileSelectForms {
+            guard let r = try? card.tx(RegistrationCard.apdu(0xA4, p1, p2, id, le: le ? 0 : nil)) else { tried.append("P1=\(p1)P2=\(p2):err"); continue }
+            tried.append(String(format: "P1=%02XP2=%02X%@:%04X", p1, p2, le ? " Le" : "", r.sw))
             if r.sw == 0x9000 { fcp = r.data; break }
         }
         out.append(String(format: "  file %04X: select ", fid) + tried.joined(separator: " "))
@@ -462,7 +519,12 @@ enum CardDiag {
         let size = RegistrationCard.fcpSize(fcp)
         if !fcp.isEmpty { dump(fcp, "    fcp ", true, &out) }
         out.append("    size from fcp: \(size > 0 ? String(size) : "n/a")")
-        var o: [UInt8] = []; let limit = size > 0 ? min(size, 8192) : 4096; var last: UInt16 = 0x9000
+        var o: [UInt8] = []; var last: UInt16 = 0x9000; var told = size
+        if told == 0, let head = try? card.tx(RegistrationCard.apdu(0xB0, 0, 0, le: UInt8(RegistrationCard.headerLength))), head.sw == 0x9000 {
+            o = head.data; told = RegistrationCard.declaredLength(o)
+            out.append("    length from the header: \(told > 0 ? String(told) : "n/a")")
+        }
+        let limit = told > 0 ? min(told, 8192) : 4096
         while o.count < limit {
             guard let r = try? card.tx(RegistrationCard.apdu(0xB0, UInt8(o.count >> 8), UInt8(o.count & 0xFF), le: UInt8(min(0xE0, limit - o.count)))) else { break }
             last = r.sw

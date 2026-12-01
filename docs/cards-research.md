@@ -80,7 +80,15 @@ What the sources say, and do not say:
 - The SOAP service: no public WSDL or interface description was found, it sends the personal numbers to a server, and the app's promise is "card data never leaves your device". **Not planned.** The app would show only the chip data and the "certified until" date as stored on the chip, if present.
 
 ## Open questions for diagnostic mode
-1. Registration card: find the AID. **Candidates from the binary of MUP's own `eVehicleRegistrationAPI.dll` (v1.3.2, 2013; opened as data, never run; approved by the project owner as an extra source, not part of the official documents).** A table of byte strings in the DLL contains: `F3 81 00 00 02 53 45 52 56 4C ...` (the Serbian prefix `F381000002` used by the ID-card applets, then ASCII `SERVL`; the bytes after `SERVL` read `04 02 01`, but how the table is delimited is not clear, so the exact AID length and suffix are **not** established). By analogy with the ID card (`F381000002` + `SERID` + `01`) the application name is probably `SERVL` plus a suffix. Other entries in the same table: `A0000000183414010065564C2D303031`, `A00000001865564C2D303031` (ASCII `eVL-001`) and `A000000018434D00` (a GlobalPlatform card-manager style name), plus two `A000000077010800070000FE000001..` values; these may be card-management identifiers, not the application. **[CARD]** Diagnostic mode tries them as full AIDs and as a prefix select (`F381000002534552564C`, partial match) and logs the answers. Fallback: the ATR and a listing from the MF.
+1. Registration card: how to open the application. **From the binary of MUP's own `eVehicleRegistrationAPI.dll` (v1.3.2, 2013; read as data, never run; approved by the project owner as an extra source, not part of the official documents).** On 2026-11-30 it was looked at statically: the byte table (each name is followed by its 32-bit length) and, with `llvm-objdump`, the code that uses it. The reader tries three sequences of three SELECTs by name (`00 A4 04 P2 Lc name`, no Le; success is `9000`, `61xx` is followed with GET RESPONSE). The first step that succeeds, tried in this order, picks the sequence; if a later step fails the card is "unsupported". **[CARD]**
+
+   | | 1st, P2=00 | 2nd, P2=00 | 3rd, P2=0C |
+   |---|---|---|---|
+   | A | `A0000001510000` | `A000000077010800070000FE00000100` | `A000000077010800070000FE0000ADF2` |
+   | B | `A000000003000000` | `F381000002534552564C040201` | `A000000077010800070000FE0000ADF2` |
+   | C | `A000000018434D00` | `A0000000183414010065564C2D303031` | `A00000001865564C2D303031` |
+
+   The first names are the usual card-manager names ([health-card-protocol.md](health-card-protocol.md) lists the same ones). Only SELECT is sent, nothing is authenticated. The reader then selects a file with `00 A4 02 04 02 <id>` (no Le), reads `00 B0 00 00 20` and takes the length from that header; the app does the same and keeps the other SELECT forms as fallbacks. Earlier versions of the app guessed names from this table and sent them one at a time, never as these sequences (and an earlier version of this note cut off the two `A000000077` names). The diagnostic mode runs the three sequences and also selects by partial name. **Not confirmed on a card.**
 2. Registration card: files `D001`/`D011`/`D021`/`E0xx`/`C0xx` present? Sizes? Character set tag? The fourth file's ID?
 3. Health card: does a SELECT of the known ID-card and PKCS#15 AIDs succeed? What does the card expose without PIN?
 4. For both: status word of every command, so we can see where a PIN or authentication is demanded.
@@ -90,6 +98,10 @@ What the sources say, and do not say:
 - SELECT MF `3F00`: `9000`, FCP returned. EF.DIR `2F00` and EF.ATR `2F01`: `6A82`. **[CARD]**
 - All five vehicle candidates, selected directly: `6A82`. The ID-card, PKCS#15 and health-card names: `6A82`. **[CARD]**
 - `A000000018434D00` had not been tried. Reading and diagnostics now also try the five candidates after selecting it (the health-card protocol selects a card manager before its applet). **Not confirmed on a card**; the next log decides.
+
+### Second diagnostic log, same card (app 1.7.4)
+- All five vehicle names tried by that version, selected directly: `6A82`. SELECT `A000000018434D00`: `6A82`, so that version tried nothing after it. **[CARD]**
+- Not tried by any version up to 1.7.4: sequences A and B of the table below (open questions, 1). Of sequence C only the first step was sent, and the card refused it. The ATR historical bytes `31 C0` declare selection by full and by partial DF name. **[CARD]**
 
 ## Implementation status (version 1.6.0)
 - **Vehicle registration card:** parser, reader and tests exist in C# (`windows/SerbiaID.Windows/Cards.cs`, `VehicleCard.cs`; Windows, Windows XP / 7, Linux), Swift (`Sources/SerbiaID/VehicleCard.swift`; macOS, iOS) and Kotlin (`android/.../VehicleCard.kt`). They show on the first tab, renamed "Card": one Read button recognises an eID card first, then tries the registration application. Tested on synthetic data only. **Not checked on a real card.** The issuer signature is not verified. iOS reads it over a USB reader only (the NFC application list in Info.plist would need the confirmed application name).

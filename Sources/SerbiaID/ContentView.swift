@@ -471,11 +471,11 @@ struct PersonalView: View {
     @ToolbarContentBuilder private var actions: some ToolbarContent {
         ToolbarItemGroup {
             Button { model.showPreview = true } label: { Label(loc.t(.printCard), systemImage: "printer") }
-                .disabled(model.personal == nil && model.vehicle == nil).help(loc.t(.printCard))
+                .disabled(model.personal == nil && model.vehicle == nil && model.health == nil).help(loc.t(.printCard))
             Button { model.savePDF(loc: loc, includeJmbg: prefs.printJmbg) } label: {
                 Label(loc.t(.savePdf), systemImage: "square.and.arrow.down")
             }
-            .disabled(model.personal == nil && model.vehicle == nil).help(loc.t(.savePdf))
+            .disabled(model.personal == nil && model.vehicle == nil && model.health == nil).help(loc.t(.savePdf))
             Button { Task { await model.verifySignatures() } } label: {
                 Label(loc.t(.verifySignature), systemImage: "checkmark.seal")
             }
@@ -538,7 +538,7 @@ struct PersonalView: View {
         }
     }
 
-    /// A health insurance card: no photo; title, name and validity on the left, the fields in groups. No printout yet.
+    /// A health insurance card: no photo; title, name and validity on the left, the fields in groups.
     private func healthSummary(_ h: HealthData) -> some View {
         GlassCard {
             VStack(alignment: .leading, spacing: 12) {
@@ -973,6 +973,15 @@ struct PreviewSheet: View {
             if let v = model.vehicle {
                 ScrollView {
                     VehiclePrintSheet(v: v, loc: loc, includeJmbg: prefs.printJmbg)
+                        .frame(width: 595, height: 842)
+                        .scaleEffect(0.8, anchor: .topLeading)
+                        .frame(width: 595 * 0.8, height: 842 * 0.8, alignment: .topLeading)
+                        .shadow(color: .black.opacity(0.25), radius: 10, y: 2)
+                        .padding(8)
+                }
+            } else if let h = model.health {
+                ScrollView {
+                    HealthPrintSheet(h: h, includeJmbg: prefs.printJmbg)
                         .frame(width: 595, height: 842)
                         .scaleEffect(0.8, anchor: .topLeading)
                         .frame(width: 595 * 0.8, height: 842 * 0.8, alignment: .topLeading)

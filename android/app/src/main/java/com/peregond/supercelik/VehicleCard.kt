@@ -281,19 +281,60 @@ object VehicleRows {
 
 /**
  * Reads the registration card through an APDU channel (hand it a FollowingTransport: it follows 61xx / 6Cxx).
- * The application name is NOT published; the candidates come from analysing MUP's own SDK binary and are unconfirmed.
+ * The application names are not published; the way to open it comes from static analysis of MUP's own reader library and
+ * has not been confirmed on a card yet.
  */
 class RegistrationCard(private val transport: CardTransport) {
+    /** One way to open the application; third is sent with P2=0C. */
+    data class Route(val manager: String, val second: String, val third: String)
+
     companion object {
-        /** Candidate application names: the ID-card scheme F381000002 + "SERVL" + 01 by analogy, the same as a prefix
-         *  (ISO 7816-4 allows partial DF names with P2=00), and a longer form seen in the SDK. */
-        val CANDIDATE_AIDS = listOf("F381000002534552564C01", "F381000002534552564C", "F381000002534552564C040201")
-        /** The other application names from the same SDK table ("eVL-001"). */
-        val EVL_AIDS = listOf("A0000000183414010065564C2D303031", "A00000001865564C2D303031")
-        /** A card-manager style name from that table. The first real card (MTCOS chip) answered 6A82 to every name above
-         *  when selected directly, so they are tried once more after selecting this one. Unconfirmed. */
-        const val CARD_MANAGER_AID = "A000000018434D00"
+        /** The three ways MUP's own reader opens the card (three SELECTs by name in a row), in the order it tries them: the
+         *  first whose manager can be selected is the card's. From static analysis of MUP's eVehicleRegistrationAPI.dll
+         *  (docs/cards-research.md). */
+        val ROUTES = listOf(
+            Route("A0000001510000", "A000000077010800070000FE00000100", "A000000077010800070000FE0000ADF2"),
+            Route("A000000003000000", "F381000002534552564C040201", "A000000077010800070000FE0000ADF2"),
+            Route("A000000018434D00", "A0000000183414010065564C2D303031", "A00000001865564C2D303031"),
+        )
+        /** Beginnings of those names, for the diagnostics only: the first real card's ATR says it selects by partial name. */
+        val PARTIAL_PREFIXES = listOf("F381000002", "A000000077", "A000000018", "A000000003", "A000000151")
         val DATA_FILES = intArrayOf(0xD001, 0xD011, 0xD021)
+        /** SELECT forms for a file: P1, P2, send Le. MUP's reader sends the first one; the others are fallbacks. */
+        val FILE_SELECT_FORMS = listOf(Triple(0x02, 0x04, false), Triple(0x02, 0x04, true), Triple(0x00, 0x00, true), Triple(0x00, 0x0C, false))
+        /** MUP's reader reads this much first to learn how long the file is. */
+        const val HEADER_LENGTH = 0x20
+
+        /** SELECT by name the way MUP's reader sends it: no Le. */
+        fun selectByName(aid: String, p2: Int) = apdu(0xA4, 0x04, p2, hex(aid))
+
+        /** Length of a file's content told by its first bytes: the BER objects one after another, up to the zero padding.
+         *  0 = cannot tell. */
+        fun declaredLength(head: ByteArray): Int {
+            var pos = 0
+            var end = 0
+            fun at(i: Int) = head[i].toInt() and 0xFF
+            while (pos < head.size) {
+                val first = at(pos)
+                if (first == 0x00 || first == 0xFF) break
+                pos++
+                if (first and 0x1F == 0x1F) {
+                    while (pos < head.size && at(pos) and 0x80 != 0) pos++
+                    pos++
+                }
+                if (pos >= head.size) return 0
+                var length = at(pos); pos++
+                if (length >= 0x80) {
+                    val n = length and 0x7F
+                    if (n < 1 || n > 2 || pos + n > head.size) return 0
+                    length = 0
+                    repeat(n) { length = length shl 8 or at(pos); pos++ }
+                }
+                pos += length
+                end = pos
+            }
+            return if (end <= 8192) end else 0
+        }
 
         fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
         fun hex(b: ByteArray) = b.joinToString("") { "%02X".format(it.toInt() and 0xFF) }
@@ -323,33 +364,43 @@ class RegistrationCard(private val transport: CardTransport) {
 
     fun tx(apdu: ByteArray): Resp = transport.transmit(apdu)
 
+    /** Opens the application with the first of the three sequences the card accepts completely. Only SELECT is sent:
+     *  nothing is authenticated or written. Returns the last name selected, or null. */
     fun selectApplication(): String? {
-        val aids = CANDIDATE_AIDS + EVL_AIDS
-        for (aid in aids) if (selects(aid)) return aid
-        for (aid in aids) {
-            if (!selects(CARD_MANAGER_AID)) return null   // again each time: a failed SELECT may not keep it
-            if (selects(aid)) return aid
+        for (route in ROUTES) {
+            if (selects(route.manager) && selects(route.second) && selects(route.third, 0x0C)) return route.third
         }
         return null
     }
 
-    private fun selects(aid: String) = tx(apdu(0xA4, 0x04, 0x00, hex(aid))).sw == 0x9000
+    private fun selects(aid: String, p2: Int = 0x00) = tx(selectByName(aid, p2)).sw == 0x9000
 
-    /** SELECT an EF by identifier in the current application and read it whole. The directive's form (P1=02, P2=04: FCP
-     *  returned) first, then the two forms the ID card answers to. */
-    fun readEF(fid: Int): ByteArray {
+    /** SELECT an EF, trying the forms in order. Returns what the card answered with (often nothing; null when refused)
+     *  and the last status word. */
+    private fun selectFile(fid: Int): Pair<ByteArray?, Int> {
         val id = byteArrayOf((fid shr 8).toByte(), fid.toByte())
-        var fcp: ByteArray? = null
         var sw = 0
-        for ((p1, p2) in listOf(0x02 to 0x04, 0x00 to 0x00, 0x00 to 0x0C)) {
-            val r = tx(apdu(0xA4, p1, p2, id, if (p2 == 0x0C) null else 0))
+        for ((p1, p2, le) in FILE_SELECT_FORMS) {
+            val r = tx(apdu(0xA4, p1, p2, id, if (le) 0 else null))
             sw = r.sw
-            if (r.sw == 0x9000) { fcp = r.data; break }
+            if (r.sw == 0x9000) return r.data to sw
         }
+        return null to sw
+    }
+
+    /** SELECT an EF by identifier in the current application and read it whole. */
+    fun readEF(fid: Int): ByteArray {
+        val (fcp, sw) = selectFile(fid)
         if (fcp == null) throw CardException(CardException.Kind.Other, "Select file %04X: %04X".format(fid, sw))
-        val size = fcpSize(fcp)
-        val limit = if (size > 0) size else 4096
+        var size = fcpSize(fcp)
         val o = java.io.ByteArrayOutputStream()
+        if (size == 0) {
+            val head = tx(apdu(0xB0, 0, 0, le = HEADER_LENGTH))
+            if (head.sw != 0x9000 && head.sw shr 8 != 0x62) throw CardException(CardException.Kind.Other, "Read %04X: %04X".format(fid, head.sw))
+            o.write(head.data)
+            size = declaredLength(head.data)
+        }
+        val limit = if (size > 0) size else 4096
         while (o.size() < limit) {
             val n = minOf(0xE0, limit - o.size())
             val r = tx(apdu(0xB0, o.size() shr 8 and 0xFF, o.size() and 0xFF, le = n))
@@ -360,7 +411,8 @@ class RegistrationCard(private val transport: CardTransport) {
             o.write(r.data)
             if (r.data.isEmpty()) break
         }
-        return o.toByteArray()
+        val all = o.toByteArray()
+        return if (all.size > limit) all.copyOf(limit) else all
     }
 
     /** Unsupported = there is no registration application on the card. */
@@ -384,9 +436,6 @@ class RegistrationCard(private val transport: CardTransport) {
 object CardDiag {
     private val KNOWN = listOf("SERID" to "F381000002534552494401", "SERIF" to "F381000002534552494601",
         "SERRP" to "F381000002534552525001", "PKCS15" to "A000000063504B43532D3135")
-    private val VEHICLE = listOf("VL full (SERVL+01)" to "F381000002534552564C01", "VL prefix (SERVL)" to "F381000002534552564C",
-        "VL (SERVL+040201)" to "F381000002534552564C040201",
-        "eVL-001 (long)" to "A0000000183414010065564C2D303031", "eVL-001" to "A00000001865564C2D303031")
     // health insurance card (KZO): applet names recovered from the official reader, see docs/health-card-protocol.md
     private val HEALTH = listOf("KZO type 1 (SERVSZK+01)" to "F38100000253455256535A4B01", "KZO type 7 (SERSOVOZK+01)" to "F381000002534552534F564F5A4B01")
     private val HEALTH_FILES = intArrayOf(0x0D00, 0x0D01, 0x0D02, 0x0D03, 0x0D04, 0x0D05, 0x0D06, 0x0D07, 0x0D09)
@@ -409,15 +458,10 @@ object CardDiag {
             for ((n, a) in KNOWN) trySelect(card, n, a, null, out)
             l(""); l("== Health insurance card (KZO), names from the official reader, not yet seen on a real card")
             for ((n, a) in HEALTH) trySelect(card, n, a, HEALTH_FILES, out)
-            l(""); l("== Vehicle registration candidates (unconfirmed names)")
-            for ((n, a) in VEHICLE) trySelect(card, n, a, VEHICLE_FILES, out)
-            l(""); l("== Vehicle registration candidates after the card manager")
-            for ((n, a) in VEHICLE) {
-                val cm = card.tx(RegistrationCard.apdu(0xA4, 0x04, 0x00, RegistrationCard.hex(RegistrationCard.CARD_MANAGER_AID), 0))
-                l("SELECT card manager %s: SW=%04X fci=%dB".format(RegistrationCard.CARD_MANAGER_AID, cm.sw, cm.data.size))
-                if (cm.sw != 0x9000) break
-                trySelect(card, n, a, VEHICLE_FILES, out)
-            }
+            l(""); l("== Vehicle registration: the three sequences of MUP's reader")
+            for (route in RegistrationCard.ROUTES) tryRoute(card, route, out)
+            l(""); l("== Partial names (SELECT by the beginning of a name: first, then next occurrences)")
+            for (prefix in RegistrationCard.PARTIAL_PREFIXES) selectPartial(card, prefix, out)
         } catch (e: Exception) { l("ERROR: ${e.javaClass.simpleName}: ${e.message}") }
         l(""); l("end")
         return out.joinToString("\n")
@@ -431,13 +475,34 @@ object CardDiag {
         if (files != null) for (fid in files) probeFile(card, fid, out)
     }
 
+    private fun tryRoute(card: RegistrationCard, route: RegistrationCard.Route, out: MutableList<String>) {
+        out.add("sequence " + route.manager)
+        for ((aid, p2) in listOf(route.manager to 0x00, route.second to 0x00, route.third to 0x0C)) {
+            val r = card.tx(RegistrationCard.selectByName(aid, p2))
+            out.add("  SELECT %s P2=%02X: SW=%04X data=%dB".format(aid, p2, r.sw, r.data.size))
+            if (r.sw != 0x9000) return
+            if (r.data.isNotEmpty()) dump(r.data, "    fci ", true, out)
+        }
+        for (fid in VEHICLE_FILES) probeFile(card, fid, out)
+    }
+
+    private fun selectPartial(card: RegistrationCard, prefix: String, out: MutableList<String>) {
+        for (n in 0 until 5) {
+            val r = card.tx(RegistrationCard.apdu(0xA4, 0x04, if (n == 0) 0x00 else 0x02, RegistrationCard.hex(prefix), 0))
+            out.add("SELECT partial %s %s: SW=%04X fci=%dB".format(prefix, if (n == 0) "first" else "next", r.sw, r.data.size))
+            if (r.sw != 0x9000) return
+            if (r.data.isNotEmpty()) dump(r.data, "  fci ", true, out)
+            for (fid in VEHICLE_FILES) probeFile(card, fid, out)
+        }
+    }
+
     private fun probeFile(card: RegistrationCard, fid: Int, out: MutableList<String>) {
         val id = byteArrayOf((fid shr 8).toByte(), fid.toByte())
         var fcp: ByteArray? = null
         val tried = ArrayList<String>()
-        for ((p1, p2) in listOf(0x02 to 0x04, 0x00 to 0x00, 0x00 to 0x0C)) {
-            val r = card.tx(RegistrationCard.apdu(0xA4, p1, p2, id, if (p2 == 0x0C) null else 0))
-            tried.add("P1=%02XP2=%02X:%04X".format(p1, p2, r.sw))
+        for ((p1, p2, le) in RegistrationCard.FILE_SELECT_FORMS) {
+            val r = card.tx(RegistrationCard.apdu(0xA4, p1, p2, id, if (le) 0 else null))
+            tried.add("P1=%02XP2=%02X%s:%04X".format(p1, p2, if (le) " Le" else "", r.sw))
             if (r.sw == 0x9000) { fcp = r.data; break }
         }
         out.add("  file %04X: select %s".format(fid, tried.joinToString(" ")))
@@ -446,8 +511,17 @@ object CardDiag {
         if (fcp.isNotEmpty()) dump(fcp, "    fcp ", true, out)
         out.add("    size from fcp: ${if (size > 0) size.toString() else "n/a"}")
         val o = java.io.ByteArrayOutputStream()
-        val limit = if (size > 0) minOf(size, 8192) else 4096
+        var told = size
         var last = 0x9000
+        if (told == 0) {
+            val head = card.tx(RegistrationCard.apdu(0xB0, 0, 0, le = RegistrationCard.HEADER_LENGTH))
+            if (head.sw == 0x9000) {
+                o.write(head.data)
+                told = RegistrationCard.declaredLength(head.data)
+                out.add("    length from the header: ${if (told > 0) told.toString() else "n/a"}")
+            }
+        }
+        val limit = if (told > 0) minOf(told, 8192) else 4096
         while (o.size() < limit) {
             val r = card.tx(RegistrationCard.apdu(0xB0, o.size() shr 8 and 0xFF, o.size() and 0xFF, le = minOf(0xE0, limit - o.size())))
             last = r.sw

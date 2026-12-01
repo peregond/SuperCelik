@@ -38,11 +38,14 @@ struct VehicleCardView: View {
     }
 }
 
-/// A health insurance card on the "Card" tab (wired reader only: the NFC applet name is not in Info.plist). No printout yet.
+/// A health insurance card on the "Card" tab (wired reader only: the NFC applet name is not in Info.plist).
 /// STATUS: read per the analysis of the official reader, not yet checked on a real card.
 struct HealthCardView: View {
     @EnvironmentObject var loc: Loc
     let health: HealthData
+    @EnvironmentObject var prefs: Prefs
+    @EnvironmentObject var model: PhoneModel
+    @State private var pdf: ShareItem?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -57,7 +60,16 @@ struct HealthCardView: View {
                 }
             }
             Text(loc.x("hNote")).font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                Button { if let url = model.pdfFile(includeJmbg: prefs.printJmbg) { pdf = ShareItem(url: url) } } label: {
+                    Label(loc.t(.viewPdf), systemImage: "doc.richtext").frame(maxWidth: .infinity).padding(.vertical, 6)
+                }.glassButton(prominent: false)
+                Button { model.printPDF(includeJmbg: prefs.printJmbg) } label: {
+                    Label(loc.t(.printCard), systemImage: "printer").frame(maxWidth: .infinity).padding(.vertical, 6)
+                }.glassButton(prominent: false)
+            }
         }
+        .sheet(item: $pdf) { PDFPreview(url: $0.url) }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading).glassCard()
     }
 }
