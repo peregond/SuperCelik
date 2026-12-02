@@ -23,7 +23,6 @@ struct VehicleCardView: View {
                     ForEach(sec.rows.filter { $0.key != "vRegNo" }, id: \.key) { VehicleField(key: $0.key, value: $0.value) }
                 }
             }
-            Text(loc.x("vehNote")).font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 Button { if let url = model.pdfFile(includeJmbg: prefs.printJmbg) { pdf = ShareItem(url: url) } } label: {
                     Label(loc.t(.viewPdf), systemImage: "doc.richtext").frame(maxWidth: .infinity).padding(.vertical, 6)
@@ -59,7 +58,6 @@ struct HealthCardView: View {
                     ForEach(sec.rows, id: \.key) { VehicleField(key: $0.key, value: $0.value) }
                 }
             }
-            Text(loc.x("hNote")).font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 10) {
                 Button { if let url = model.pdfFile(includeJmbg: prefs.printJmbg) { pdf = ShareItem(url: url) } } label: {
                     Label(loc.t(.viewPdf), systemImage: "doc.richtext").frame(maxWidth: .infinity).padding(.vertical, 6)

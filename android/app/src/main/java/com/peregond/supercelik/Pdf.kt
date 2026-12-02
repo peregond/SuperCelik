@@ -34,7 +34,7 @@ object Pdf {
     fun createHealth(context: Context, h: HealthData, includeJmbg: Boolean): File {
         val serbian = context.createConfigurationContext(
             Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag("sr-Latn")) })
-        val note = serbian.getString(R.string.h_note) + "   " + SimpleDateFormat("dd.MM.yyyy", Locale.US).format(Date())
+        val note = SimpleDateFormat("dd.MM.yyyy", Locale.US).format(Date())
         val items = HealthPrintSpec.build(h, includeJmbg, note) { serbian.getString(healthLabel(it)) }
         val doc = PdfDocument()
         val page = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, 1).create())
@@ -148,8 +148,8 @@ object Pdf {
         }
         text("Homologacijska oznaka: " + dash(v.typeApprovalNumber), 90.6f + maxOf(0, ("Tip: " + dash(v.type)).length - 6) * 8f, 521.53f + 19.793f * 2)
 
-        // the note about the unverified parser, small and grey at the foot of the page (not part of MUP's printout), wrapped by hand
-        var note = context.getString(R.string.veh_note) + "   " + SimpleDateFormat("dd.MM.yyyy", Locale.US).format(Date())
+        // the print date, small and grey at the foot of the page (not part of MUP's printout), wrapped by hand
+        var note = SimpleDateFormat("dd.MM.yyyy", Locale.US).format(Date())
         var nb = 806f
         while (note.isNotEmpty() && nb < 835f) {
             var n = note.length

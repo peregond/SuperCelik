@@ -139,12 +139,12 @@ class CardViewModel(app: Application) : AndroidViewModel(app) {
         if (hc.selectApplet() != null) {
             _health.value = hc.read(); _vehicle.value = null
             _personal.value = null; _sig.value = null
-            _message.value = Msg(R.string.h_note, error = false)
+            _message.value = null
             return
         }
         _vehicle.value = RegistrationCard(t).read(); _health.value = null
         _personal.value = null; _sig.value = null
-        _message.value = Msg(R.string.veh_note, error = false)
+        _message.value = null
     }
 
     fun readToken(context: Context) = begin({ card ->

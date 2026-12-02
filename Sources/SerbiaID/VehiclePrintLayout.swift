@@ -113,9 +113,9 @@ final class VehiclePrintLayout {
         // second column of the "Tip" row at x = 90.6 as in the printout; a longer type pushes it right (about 8 pt per extra character)
         text("Homologacijska oznaka: " + dash(v.typeApprovalNumber), x: 90.6 + CGFloat(max(0, ("Tip: " + dash(v.type)).count - 6)) * 8, b: 521.53 + 19.793 * 2)
 
-        // the note about the unverified parser, small and grey at the foot of the page (not part of MUP's printout), wrapped by hand
+        // the print date, small and grey at the foot of the page (not part of MUP's printout), wrapped by hand
         let f = DateFormatter(); f.dateFormat = "dd.MM.yyyy"
-        var note = "\(loc.x("vehNote"))   \(f.string(from: printDate))"
+        var note = f.string(from: printDate)
         var nb: CGFloat = 806
         while !note.isEmpty && nb < 835 {
             var n = note.count

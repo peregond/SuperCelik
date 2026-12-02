@@ -192,7 +192,6 @@ private fun HealthResult(vm: CardViewModel, h: HealthData, revealAll: Boolean) {
             }
         }
         sections.forEach { (title, rows) -> item { Section(title, rows, show) } }
-        item { Text(stringResource(R.string.h_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item {
             FilledTonalButton(onClick = { pdfFile = Pdf.createHealth(ctx, h, printJmbg) }, Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.PictureAsPdf, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.view_pdf))
@@ -230,7 +229,6 @@ private fun VehicleResult(vm: CardViewModel, v: VehicleData, revealAll: Boolean)
             }
         }
         sections.forEach { (title, rows) -> item { Section(title, rows, show) } }
-        item { Text(stringResource(R.string.veh_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item {
             FilledTonalButton(onClick = { pdfFile = Pdf.createVehicle(ctx, v, printJmbg) }, Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.PictureAsPdf, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.view_pdf))

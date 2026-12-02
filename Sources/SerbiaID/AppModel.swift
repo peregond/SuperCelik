@@ -277,11 +277,11 @@ final class AppModel: ObservableObject {
             } else if try await perform({ try svc.isHealthCard(reader: reader) }) {
                 let h = try await perform { try svc.readHealth(reader: reader) }
                 health = h; personal = nil; vehicle = nil; signatureStatus = nil; revealAll = false
-                problem = Problem(raw: Loc.shared.x("hNote"), isInfo: true)
+                problem = nil
             } else {
                 let v = try await perform { try svc.readVehicle(reader: reader) }
                 vehicle = v; personal = nil; health = nil; signatureStatus = nil; revealAll = false
-                problem = Problem(raw: Loc.shared.x("vehNote"), isInfo: true)
+                problem = nil
             }
         }
     }
