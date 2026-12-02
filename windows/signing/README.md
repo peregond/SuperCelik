@@ -1,26 +1,29 @@
 # Signing the Windows installers
 
-The installers are built unsigned by CI (`.github/workflows/build.yml`). After a release is published, they are signed
-by hand with the Certum certificate "Open Source Code Signing in the cloud" (SimplySign) and replaced in the release.
-The private key stays in Certum's cloud and needs a one-time code from the phone for every signing session, so this step
-cannot run unattended in CI.
+The installers are signed with the Certum "Open Source Code Signing in the cloud" certificate (SimplySign).
+The private key stays in Certum's cloud; signing is done from GitHub Actions by [ssign](https://github.com/Le-Syl21/ssign)
+(an independent, unofficial client of the SimplySign API; pinned to one version in the workflow).
 
-## One-time setup (Windows PC or VM)
-1. Install **SimplySign Desktop** (certum.eu > SimplySign) and log in with the SimplySign account e-mail; the certificate then
-   appears in the Windows certificate store (current user > Personal).
-2. Install the **Windows SDK** (only "Windows SDK Signing Tools for Desktop Apps" is needed) and **GitHub CLI** (`gh auth login`).
+## For every release
 
-## For each release
-1. Tag `vX.Y.Z`, wait for the *Build installers* run to attach the installers to the release.
-2. Log in to SimplySign Desktop (code from the phone), then:
-   ```
-   powershell -ExecutionPolicy Bypass -File windows\signing\sign-release.ps1 -Version X.Y.Z
-   ```
-   It downloads both Windows installers (x64 and the XP/Vista one), signs them (SHA-256, time-stamped by Certum), verifies
-   the signatures and replaces the files in the release. `-NoUpload` only signs and keeps the files in the temp folder.
+1. Publish the release as usual (a `vX.Y.Z` tag: `build.yml` attaches the unsigned installers).
+2. Actions -> **Sign Windows installers** -> *Run workflow*, version `X.Y.Z`.
+3. The job pauses for approval (environment `signing`): approve it. It signs both installers and replaces them in the release.
+
+To only check that signing works, run it with *upload* switched off: the signed files stay as the workflow artifact.
+
+## One-time setup (done)
+
+- Secret `SIMPLYSIGN_OTPAUTH`: the `otpauth://` link from the SimplySign QR code (the secret behind the authenticator codes).
+  Treat it like a private key: whoever has it can sign as us until the QR code is re-issued by Certum.
+- Variable `CERTUM_EMAIL`: the SimplySign account e-mail.
+- Environment `signing` with a required reviewer.
+
+If the secret leaks: Certum panel -> the certificate -> "Odzyskaj dostęp", re-activate the app, replace the secret.
 
 ## Notes
-- The publisher name shown by Windows is the certificate subject: "Open Source Developer Dmitrii Peregon".
-- The timestamp keeps the signature valid after the certificate expires (365 days; renew with Certum).
-- SmartScreen's reputation builds up with downloads; a new certificate may still show a warning for a while.
-- Windows XP cannot verify SHA-256 signatures: the legacy installer is signed too, but XP will show it as before.
+
+- The certificate is valid until 2027-12-02; renew it before that.
+- The timestamp (time.certum.pl) keeps the signature valid after the certificate expires.
+- SmartScreen reputation builds up over time even for a signed file.
+- The installer for Windows XP/Vista is signed with SHA-256 too; those systems cannot verify it, but still run the file.
