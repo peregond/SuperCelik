@@ -7,6 +7,8 @@
 **Одно приложение вместо четырёх**: Čelik, TrustEdge ID и официальных читалок техпаспорта (МУП) и медкарты (РФЗО). Читает сербскую электронную ID-карту, карту иностранца и вид на жительство; свидетельство о регистрации автомобиля (saobraćajna dozvola) и карта медицинского страхования (KZO) – в **тестовом режиме**. Бесплатно, без аккаунта и серверов: данные карты не покидают ваше устройство.
 Сайт: <https://celik.peregon.cc> · Что нового: <https://celik.peregon.cc/changelog/> · Политика конфиденциальности: [docs/PRIVACY.md](docs/PRIVACY.md) · Ошибки и отзывы: [GitHub Issues](https://github.com/peregond/SuperCelik/issues/new)
 
+Автор: Dmitrii Peregon · Лицензия: [MIT](LICENSE)
+
 Языки (10): русский, английский, сербский (латиница и кириллица), хорватский, венгерский, албанский, словацкий, румынский, украинский и белорусский. Сербская кириллица получается из сербской латиницы автоматической транслитерацией (`scripts/translit_sr.py`, те же правила в Swift и C#).
 Платформы: **iOS и iPadOS** (SwiftUI, чтение через USB-C ридер, см. [ios/README.ru.md](ios/README.ru.md)), **macOS** (SwiftUI, см. [macos/README.ru.md](macos/README.ru.md)), **Android** (Kotlin + Jetpack Compose, Material You, см. [android/README.ru.md](android/README.ru.md)), **Windows** (WPF, .NET 8) и **Linux** (**бета**, Avalonia, .NET 8, см. [linux/README.ru.md](linux/README.ru.md)).
 Независимая реализация, не связана с МУП РС и NetSeT/Veridos.

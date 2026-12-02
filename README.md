@@ -7,6 +7,8 @@
 **One app instead of four**: Čelik, TrustEdge ID and the official readers for vehicle registration cards (MUP) and health insurance cards (RFZO). It reads the Serbian electronic ID card, foreigner ID card and residence permit; vehicle registration cards (saobraćajna dozvola) and health insurance cards (KZO) are in **test mode**. Free, no account, no servers: card data never leaves your device.
 Website: <https://celik.peregon.cc> · What’s new: <https://celik.peregon.cc/changelog/> · Privacy policy: [docs/PRIVACY.md](docs/PRIVACY.md) · Bugs and feedback: [GitHub Issues](https://github.com/peregond/SuperCelik/issues/new)
 
+Author: Dmitrii Peregon · License: [MIT](LICENSE)
+
 Languages (10): English, Russian, Serbian (Latin and Cyrillic), Croatian, Hungarian, Albanian, Slovak, Romanian, Ukrainian and Belarusian. Serbian Cyrillic is produced from Serbian Latin by automatic transliteration (`scripts/translit_sr.py`, the same rules in Swift and C#).
 Platforms: **iOS and iPadOS** (SwiftUI, reads through a USB-C reader, see [ios/README.md](ios/README.md)), **macOS** (SwiftUI, see [macos/README.md](macos/README.md)), **Android** (Kotlin + Jetpack Compose, Material You, see [android/README.md](android/README.md)), **Windows** (WPF, .NET 8) and **Linux** (**beta**, Avalonia, .NET 8, see [linux/README.md](linux/README.md)).
 An independent implementation, not affiliated with MUP RS or NetSeT/Veridos.
