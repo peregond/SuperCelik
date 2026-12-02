@@ -420,8 +420,8 @@ public static class VehiclePrintSpec
         // second column of the "Tip" row at x = 90.6 as in the printout; a longer type pushes it right (about 8 pt per extra character)
         T("Homologacijska oznaka: " + Dash(v.TypeApprovalNumber), 90.6 + Math.Max(0, ("Tip: " + Dash(v.Type)).Length - 6) * 8, 521.53 + 19.793 * 2);
 
-        // the note about the unverified parser, small and grey at the foot of the page (not part of MUP's printout), wrapped by hand
-        string note = Loc.T("vehNote") + "   " + DateTime.Now.ToString("dd.MM.yyyy");
+        // the print date, small and grey at the foot of the page (not part of MUP's printout), wrapped by hand
+        string note = DateTime.Now.ToString("dd.MM.yyyy");
         double nb = 806;
         while (note.Length > 0 && nb < 835)
         {

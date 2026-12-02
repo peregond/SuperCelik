@@ -268,7 +268,7 @@ public static class HealthPrintSpec
             r = Body(h, includeJmbg, scale);
             if (r.Where(x => !x.IsRule).Max(x => x.B) <= ContentBottom) break;
         }
-        var note = Wrap(Disclaimer + " " + Label("hNote") + "   " + DateTime.Now.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), NoteChars);
+        var note = Wrap(Disclaimer + "   " + DateTime.Now.ToString("dd.MM.yyyy", System.Globalization.CultureInfo.InvariantCulture), NoteChars);
         for (int i = 0; i < note.Count && i < 4; i++) r.Add(new PrintItem { Text = note[i], X = 41.5, B = 806 + 9 * i, Size = 7.5, Bold = false });
         return r;
     }

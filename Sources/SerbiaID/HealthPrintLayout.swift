@@ -95,7 +95,7 @@ final class HealthPrintLayout {
 
     init(_ h: HealthData, includeJmbg: Bool = true, printDate: Date = .now) {
         let f = DateFormatter(); f.dateFormat = "dd.MM.yyyy"
-        items = HealthPrintSpec.build(h, includeJmbg: includeJmbg, note: "\(HealthPrintSpec.label("hNote"))   \(f.string(from: printDate))")
+        items = HealthPrintSpec.build(h, includeJmbg: includeJmbg, note: f.string(from: printDate))
     }
 
     private static var context: CGContext? {
