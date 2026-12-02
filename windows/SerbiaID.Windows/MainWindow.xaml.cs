@@ -678,13 +678,11 @@ public partial class MainWindow : Window
         {
             var h = await Compat.Run(() => HealthCard.Read(_pc, reader));
             _health = h; _personal = null; _vehicle = null; _sig = null; _revealAll = false; HideProblem();
-            ShowInfo(Loc.T("hNote"));
         }
         else
         {
             var v = await Compat.Run(() => VehicleCard.Read(_pc, reader));
             _vehicle = v; _personal = null; _health = null; _sig = null; _revealAll = false; HideProblem();
-            ShowInfo(Loc.T("vehNote"));
         }
         RenderAll();
     }

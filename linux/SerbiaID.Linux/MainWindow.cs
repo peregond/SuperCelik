@@ -795,13 +795,11 @@ public sealed partial class MainWindow : Window
         {
             var hc = await Task.Run(() => HealthCard.Read(_pc, reader));
             _health = hc; _personal = null; _vehicle = null; _sig = null; _revealAll = false; HideProblem();
-            ShowInfo(Loc.T("hNote"));
         }
         else
         {
             var v = await Task.Run(() => VehicleCard.Read(_pc, reader));
             _vehicle = v; _personal = null; _health = null; _sig = null; _revealAll = false; HideProblem();
-            ShowInfo(Loc.T("vehNote"));
         }
         RenderAll();
     }
