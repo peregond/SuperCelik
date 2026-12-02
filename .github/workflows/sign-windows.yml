@@ -1,0 +1,56 @@
+name: Sign Windows installers
+
+# Manual: run it after a release has been published by build.yml.
+# Downloads the Windows installers of the release, signs them with the Certum
+# SimplySign cloud certificate (via ssign, from Linux), and replaces the release assets.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without the "v", e.g. 1.7.8'
+        required: true
+      upload:
+        description: 'Replace the signed files in the release (false = only check the signing, keep the result as a workflow artifact)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    # The job waits for the owner's approval before it can read the secrets (Settings -> Environments -> signing).
+    environment: signing
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Download the installers from the release
+        run: |
+          mkdir -p dist
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir dist --pattern "SuperCelik-$VERSION-windows-*-setup.exe"
+          ls -l dist
+
+      - name: Install ssign
+        run: cargo install ssign --version 0.1.11 --locked
+
+      - name: Sign
+        env:
+          CERTUM_EMAIL: ${{ vars.CERTUM_EMAIL }}
+          CERTUM_OTP: ${{ secrets.SIMPLYSIGN_OTPAUTH }}
+        run: ssign dist/*-setup.exe
+
+      - name: Show the signatures
+        run: |
+          sudo apt-get install -y osslsigncode >/dev/null
+          for f in dist/*-setup.exe; do echo "== $f"; osslsigncode verify -in "$f" | head -30 || true; done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SuperCelik-windows-signed
+          path: dist/*-setup.exe
+
+      - name: Replace the release assets
+        if: ${{ inputs.upload }}
+        run: gh release upload "v$VERSION" dist/*-setup.exe --repo "$GITHUB_REPOSITORY" --clobber
