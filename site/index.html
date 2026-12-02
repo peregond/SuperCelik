@@ -415,6 +415,7 @@ footer a{color:#a9c3e6}
 
 <footer><div class="wrap">
   <div class="disc" data-i18n="disc">Super Čelik – независимое приложение, не связано с МУП Республики Сербия и NetSeT/Veridos.</div>
+  <div class="by">© 2026 Dmitrii Peregon · <a href="https://github.com/peregond/SuperCelik/blob/main/LICENSE">MIT License</a></div>
   <div><a href="https://github.com/peregond/SuperCelik" data-i18n="gh">GitHub</a> · <a href="https://github.com/peregond/SuperCelik/releases" data-i18n="rel">Все версии</a> · <a href="/changelog/" data-i18n="chg">Что нового</a> · <a href="/privacy" data-i18n="priv">Приватность</a></div>
   <div class="legal"><p class="credit">The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License. Apple, macOS, iPhone and iPad are trademarks of Apple Inc.; Windows is a trademark of Microsoft Corporation; Android is a trademark of Google LLC.</p></div>
 </div></footer>
@@ -561,7 +562,7 @@ function cyr(s){let o="",i=0;
   if(m){o+=up?m.toUpperCase():m}else o+=c;
   i++}
  return o}
-const KEEP=new RegExp("(^|[^\\p{L}\\p{N}])(Super Čelik|SuperCelik-…-windows-x64-setup\\.exe|Čelik|TrustEdge ID|TrustEdge|ID|NetSeT|Veridos|eid\\.gov\\.rs|macOS|Windows protected your PC|Windows XP|Windows|SmartScreen|Android|iPhone|iPad|iOS|Apple Silicon|Apple Developer|Apple|Microsoft|PC/SC|M1|Intel|Mac|GitHub|Chrome|Firefox|Safari|Edge|Linux|Issues|Token|CCID|Reader|App Store|Applications|Open|More info|Run anyway|NFC|USB-C|USB-A|USB|OTG|APK|IPA|CMS|PDF|\\.dmg|\\.exe|\\.p7s|\\.cer|dmg|RP2024|x64)(?![\\p{L}\\p{N}])","gu");
+const KEEP=new RegExp("(^|[^\\p{L}\\p{N}])(Super Čelik|Dmitrii Peregon|SuperCelik-…-windows-x64-setup\\.exe|Čelik|TrustEdge ID|TrustEdge|ID|NetSeT|Veridos|eid\\.gov\\.rs|macOS|Windows protected your PC|Windows XP|Windows|SmartScreen|Android|iPhone|iPad|iOS|Apple Silicon|Apple Developer|Apple|Microsoft|PC/SC|M1|Intel|Mac|GitHub|Chrome|Firefox|Safari|Edge|Linux|Issues|Token|CCID|Reader|App Store|Applications|Open|More info|Run anyway|NFC|USB-C|USB-A|USB|OTG|APK|IPA|CMS|PDF|\\.dmg|\\.exe|\\.p7s|\\.cer|dmg|RP2024|x64)(?![\\p{L}\\p{N}])","gu");
 function translitText(t){let o="",last=0;
  for(const m of t.matchAll(KEEP)){o+=cyr(t.slice(last,m.index))+m[1]+m[2];last=m.index+m[0].length}
  return o+cyr(t.slice(last))}

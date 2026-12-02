@@ -7,6 +7,8 @@
 **Jedna aplikacija umesto četiri**: Čelik, TrustEdge ID i zvaničnih čitača saobraćajne dozvole (MUP) i zdravstvene kartice (RFZO). Čita srpsku elektronsku ličnu kartu, ličnu kartu za strance i boravišnu dozvolu; saobraćajna dozvola i zdravstvena kartica (KZO) su u **probnom režimu**. Besplatno, bez naloga i servera: podaci sa kartice ne napuštaju vaš uređaj.
 Sajt: <https://celik.peregon.cc> · Šta je novo: <https://celik.peregon.cc/changelog/> · Politika privatnosti: [docs/PRIVACY.md](docs/PRIVACY.md) · Greške i povratne informacije: [GitHub Issues](https://github.com/peregond/SuperCelik/issues/new)
 
+Autor: Dmitrii Peregon · Licenca: [MIT](LICENSE)
+
 Jezici (10): srpski (latinica i ćirilica), engleski, ruski, hrvatski, mađarski, albanski, slovački, rumunski, ukrajinski i beloruski. Srpska ćirilica se dobija iz srpske latinice automatskom transliteracijom (`scripts/translit_sr.py`, ista pravila u Swift-u i C#-u).
 Platforme: **iOS i iPadOS** (SwiftUI, čitanje preko USB-C čitača, vidi [ios/README.sr.md](ios/README.sr.md)), **macOS** (SwiftUI, vidi [macos/README.sr.md](macos/README.sr.md)), **Android** (Kotlin + Jetpack Compose, Material You, vidi [android/README.sr.md](android/README.sr.md)), **Windows** (WPF, .NET 8) i **Linux** (**beta**, Avalonia, .NET 8, vidi [linux/README.sr.md](linux/README.sr.md)).
 Nezavisna implementacija, nije povezana sa MUP RS niti sa NetSeT/Veridos.
