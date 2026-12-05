@@ -89,6 +89,11 @@
     <string name="pin_changed">PIN-i u ndryshua</string>
     <string name="pin_unblocked">PIN-i u zhbllokua dhe u zëvendësua</string>
     <string name="signed_saved">Nënshkrimi u ruajt</string>
+    <string name="sign_not_qualified">Në kartën tuaj nuk ka certifikatë për nënshkrim të kualifikuar, prandaj ky nënshkrim nuk do të jetë i kualifikuar dhe nuk e zëvendëson nënshkrimin me dorë. Për ta marrë një certifikatë të tillë, drejtohuni te MUP (Ministria e Punëve të Brendshme): pas kësaj karta juaj do të mund të bëjë nënshkrim të kualifikuar.</string>
+    <string name="cert_choose">Me cilën certifikatë të nënshkruhet?</string>
+    <string name="cert_signing">Për nënshkrim të kualifikuar</string>
+    <string name="cert_other">Jo për nënshkrim të kualifikuar</string>
+    <string name="sign_other_cert">Certifikata e zgjedhur nuk është për nënshkrim të kualifikuar. Në kartë ka një tjetër që është.</string>
     <string name="pin_note">Leximi i tokenit nuk përdor PIN. Nënshkrimi krijon një skedar të veçantë CMS .p7s që mund ta verifikojë çdo mjet që mbështet CMS.</string>
     <string name="ok">OK</string>
     <string name="settings_theme">Tema</string>

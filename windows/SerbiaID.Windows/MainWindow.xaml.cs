@@ -945,7 +945,27 @@ public partial class MainWindow : Window
     {
         var open = new OpenFileDialog();
         if (open.ShowDialog(this) != true) return;
-        var v = PinDialog.Ask(this, Loc.T("signFile"), Loc.T("pinWarn"), Loc.T("pinEnter"));
+        // read the certificates first (no PIN): the user picks one if there are several, and hears before typing
+        // the PIN when it is not a signing certificate
+        var certs = new List<TokenCertificate>();
+        var probeReader = Reader;
+        await Run(async () =>
+        {
+            try { certs = (await Compat.Run(() => SerbianCard.ReadToken(_pc, probeReader))).Certificates; }
+            catch (Exception ex) { DiagLog.Error(ex); }     // signing reads the card again and reports its own errors
+        });
+        TokenCertificate chosen = certs.FirstOrDefault();
+        if (certs.Count > 1)
+        {
+            var items = certs.Select((c, i) => $"{i + 1}. " + Loc.T(Crypto.LacksNonRepudiation(c.Der) ? "certOther" : "certSigning")).ToArray();
+            int pick = PinDialog.Choose(this, Loc.T("certChoose"), items);
+            if (pick < 0) return;
+            chosen = certs[pick];
+        }
+        var note = Loc.T("pinWarn");
+        if (chosen != null && Crypto.LacksNonRepudiation(chosen.Der))
+            note = Loc.T(certs.Any(c => !Crypto.LacksNonRepudiation(c.Der)) ? "signOtherCert" : "signNotQualified") + "\n\n" + note;
+        var v = PinDialog.Ask(this, Loc.T("signFile"), note, Loc.T("pinEnter"));
         if (v == null) return;
         if (!ValidPin(v[0])) { ShowInfo(Loc.T("pinInvalid")); return; }
         var save = new SaveFileDialog { Filter = "CMS signature (*.p7s)|*.p7s", FileName = Path.GetFileName(open.FileName) + ".p7s", DefaultExt = ".p7s" };
@@ -955,11 +975,13 @@ public partial class MainWindow : Window
         {
             var p7s = await Compat.Run(() =>
             {
-                var tok = _token ?? SerbianCard.ReadToken(_pc, reader);
-                if (tok.Certificates.Count == 0) throw new CardException(Loc.T("signNeedCert"));
+                // the very certificate the user saw: with another card inserted meanwhile, nothing is signed
+                var tok = SerbianCard.ReadToken(_pc, reader);
+                var cert = tok.Certificates.FirstOrDefault(c => chosen == null || c.Der.SequenceEqual(chosen.Der));
+                if (cert == null) throw new CardException(Loc.T("signNeedCert"));
                 var data = File.ReadAllBytes(src);
-                return Crypto.SignDetachedCms(data, tok.Certificates[0].Der,
-                    di => SerbianCard.TokenSign(_pc, reader, pin, SerbianCard.DefaultSignKeyFile, di));
+                return Crypto.SignDetachedCms(data, cert.Der,
+                    di => SerbianCard.TokenSign(_pc, reader, pin, cert.KeyFile, di));
             });
             File.WriteAllBytes(dst, p7s);
             ShowInfo(string.Format(Loc.T("signed"), Path.GetFileName(dst)));

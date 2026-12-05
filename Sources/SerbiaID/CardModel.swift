@@ -74,6 +74,7 @@ struct TokenCertificate: Identifiable {
     let id = UUID()
     var label: String
     var der: Data                  // X.509 DER (decompressed)
+    var keyFile: UInt16 = 0x6005   // card file of its private key
 }
 
 enum CardError: LocalizedError {

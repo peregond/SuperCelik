@@ -744,14 +744,36 @@ struct SignSheet: View {
     let file: PendingSign
     let onSigned: (URL) -> Void
     @State private var pin = ""
+    @State private var certificates: [TokenCertificate] = []
+    @State private var selected = 0
+
+    private func qualified(_ c: TokenCertificate) -> Bool { X509KeyUsage.hasNonRepudiation(der: c.der) == true }
+    private var chosen: TokenCertificate? { certificates.indices.contains(selected) ? certificates[selected] : nil }
+    private var notQualified: Bool { chosen.map { X509KeyUsage.hasNonRepudiation(der: $0.der) == false } ?? false }
 
     var body: some View {
         NavigationStack {
             Form {
+                if notQualified {
+                    Section {
+                        Label(loc.t(certificates.contains(where: qualified) ? .signOtherCert : .signNotQualified),
+                              systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    }
+                }
+                if certificates.count > 1 {
+                    Section {
+                        Picker(loc.t(.certChoose), selection: $selected) {
+                            ForEach(certificates.indices, id: \.self) { i in
+                                Text("\(i + 1). " + loc.t(qualified(certificates[i]) ? .certSigning : .certOther)).tag(i)
+                            }
+                        }
+                        .pickerStyle(.inline)
+                    }
+                }
                 Section {
-                    LabeledContent("File", value: file.name)
+                    LabeledContent(loc.t(.fileLabel), value: file.name)
                     SecureField(loc.t(.currentPin), text: $pin)
-                } footer: { Text(loc.t(.pinWarn)) }
+                } footer: { Text(loc.t(.signPinWarn)) }
                 if let msg = model.pinAlert {
                     Section { Text(msg).foregroundStyle(.orange) }
                 }
@@ -764,7 +786,7 @@ struct SignSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(loc.t(.ok)) {
                         Task {
-                            if let url = await model.signFile(data: file.data, name: file.name, pin: pin) { dismiss(); onSigned(url) }
+                            if let url = await model.signFile(data: file.data, name: file.name, pin: pin, certificate: chosen?.der) { dismiss(); onSigned(url) }
                         }
                     }
                     .disabled(!PhoneModel.validPin(pin) || model.busy || model.readerState != .cardReady)
@@ -772,7 +794,11 @@ struct SignSheet: View {
             }
         }
         .onAppear { model.pinAlert = nil }
-        .presentationDetents([.medium])
+        .task(id: model.readerState == .cardReady) {
+            selected = 0
+            certificates = model.readerState == .cardReady ? await model.signingCertificates() : []
+        }
+        .presentationDetents(notQualified || certificates.count > 1 ? [.large] : [.medium])   // keep the PIN field in view
     }
 }
 

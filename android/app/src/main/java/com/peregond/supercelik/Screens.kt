@@ -402,17 +402,23 @@ fun TokenScreen(vm: CardViewModel) {
     var dialog by remember { mutableStateOf<String?>(null) }          // "change" | "unblock" | "sign"
     var signSrc by remember { mutableStateOf<Uri?>(null) }
     var signPin by remember { mutableStateOf<String?>(null) }
+    var signCert by remember { mutableStateOf<TokenCert?>(null) }
     var exportCert by remember { mutableStateOf<TokenCert?>(null) }
 
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) { signSrc = uri; dialog = "sign" }
+        if (uri != null) {
+            signSrc = uri
+            val certs = vm.token.value?.certs.orEmpty()
+            signCert = certs.firstOrNull()
+            dialog = if (certs.size > 1) "cert" else "sign"
+        }
     }
     val saveSig = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pkcs7-signature")) { out ->
         val src = signSrc; val pin = signPin
         signSrc = null; signPin = null
         if (out != null && src != null && pin != null) {
             val data = ctx.contentResolver.openInputStream(src)?.use { it.readBytes() }
-            if (data != null) vm.signFile(data, pin, out, ctx)
+            if (data != null) vm.signFile(data, pin, out, ctx, signCert)
         }
     }
     val euReady by vm.euReady.collectAsStateWithLifecycle()
@@ -464,8 +470,28 @@ fun TokenScreen(vm: CardViewModel) {
             onDismiss = { dialog = null }) { v -> dialog = null; vm.changePin(v[0], v[1], ctx) }
         "unblock" -> PinSteps(stringResource(R.string.unblock_pin), R.string.step1_puk, R.string.puk, true,
             onDismiss = { dialog = null }) { v -> dialog = null; vm.unblockPin(v[0], v[1], ctx) }
+        "cert" -> AlertDialog(
+            onDismissRequest = { dialog = null; signSrc = null },
+            title = { Text(stringResource(R.string.cert_choose)) },
+            text = {
+                Column {
+                    token?.certs.orEmpty().forEachIndexed { i, c ->
+                        TextButton({ signCert = c; dialog = "sign" }, Modifier.fillMaxWidth()) {
+                            val kind = if (CardCrypto.lacksNonRepudiation(c.der)) R.string.cert_other else R.string.cert_signing
+                            Text("${i + 1}. " + stringResource(kind), Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton({ dialog = null; signSrc = null }) { Text(stringResource(R.string.cancel)) } },
+        )
         "sign" -> PinSteps(stringResource(R.string.sign_file), R.string.step_sign_pin, R.string.pin_current, false,
-            onDismiss = { dialog = null; signSrc = null }) { v ->
+            onDismiss = { dialog = null; signSrc = null },
+            warning = if (signCert?.let { CardCrypto.lacksNonRepudiation(it.der) } == true) stringResource(
+                if (token?.certs.orEmpty().any { !CardCrypto.lacksNonRepudiation(it.der) }) R.string.sign_other_cert
+                else R.string.sign_not_qualified) else null,
+            pinNote = R.string.eu_pin_warn) { v ->
             dialog = null; signPin = v[0]
             saveSig.launch((signSrc?.lastPathSegment?.substringAfterLast('/') ?: "file") + ".p7s")
         }
@@ -588,7 +614,7 @@ private fun CertCard(cert: TokenCert, onExport: (TokenCert) -> Unit) {
 
 /** One question per dialog (current PIN/PUK, new PIN, repeat) so it is always clear which PIN is being asked for. */
 @Composable
-private fun PinSteps(title: String, firstMsg: Int, firstLabel: Int, withNew: Boolean, onDismiss: () -> Unit, onDone: (List<String>) -> Unit) {
+private fun PinSteps(title: String, firstMsg: Int, firstLabel: Int, withNew: Boolean, onDismiss: () -> Unit, warning: String? = null, pinNote: Int = R.string.pin_warn, onDone: (List<String>) -> Unit) {
     var step by remember { mutableIntStateOf(0) }
     val values = remember { mutableStateListOf<String>() }
     var text by remember(step) { mutableStateOf("") }
@@ -602,8 +628,9 @@ private fun PinSteps(title: String, firstMsg: Int, firstLabel: Int, withNew: Boo
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                warning?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Text(stringResource(message))
-                if (step == 0) Text(stringResource(R.string.pin_warn), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (step == 0) Text(stringResource(pinNote), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
                     value = text, onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) text = it },
                     label = { Text(stringResource(label)) }, singleLine = true, isError = error != null,

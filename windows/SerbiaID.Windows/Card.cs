@@ -299,34 +299,96 @@ public static class SerbianCard
             }
         }
         catch (CardException) { }
-        try
+        try { info.Certificates.AddRange(IndexedCertificates(s)); }
+        catch (CardException) { }
+        if (info.Certificates.Count == 0)
         {
-            var blob = ReadTokenFile(s, 0x7102);   // [len LE16][01 00][usize LE16][zlib]
-            if (blob.Length > 8)
+            var der = TokenCertificateDer(s, 0x7102);
+            if (der != null)
             {
-#if LEGACY
-                // .NET 4.0 has no ZLibStream: skip the 2-byte zlib header and inflate the raw deflate data
-                using var ms = new MemoryStream(blob, 8, blob.Length - 8);
-                using var z = new DeflateStream(ms, CompressionMode.Decompress);
-#else
-                using var ms = new MemoryStream(blob, 6, blob.Length - 6);
-                using var z = new ZLibStream(ms, CompressionMode.Decompress);
-#endif
-                using var outMs = new MemoryStream();
-                z.CopyTo(outMs);
-                var cert = new TokenCertificate { Der = outMs.ToArray() };
+                var cert = new TokenCertificate { Der = der };
                 try
                 {
                     var l = ReadTokenFile(s, 0x8007);     // [01 71 02 len] + label
                     if (l.Length > 4) cert.Label = Encoding.UTF8.GetString(l, 4, Math.Min(l[3], l.Length - 4));
                 }
                 catch (CardException) { }
-                Crypto.Describe(cert);
                 info.Certificates.Add(cert);
             }
         }
-        catch (CardException) { }
+        foreach (var c in info.Certificates) Crypto.Describe(c);
+        // signing certificates first: the first one is what "Sign file" offers by default
+        info.Certificates = info.Certificates.OrderBy(c => Crypto.LacksNonRepudiation(c.Der) ? 1 : 0).ToList();
         return info;
+    }
+
+    private static byte[] TokenCertificateDer(CardSession s, ushort fid)
+    {
+        try
+        {
+            var blob = ReadTokenFile(s, fid);   // [len LE16][01 00][usize LE16][zlib]
+            if (blob.Length <= 8) return null;
+#if LEGACY
+            // .NET 4.0 has no ZLibStream: skip the 2-byte zlib header and inflate the raw deflate data
+            using var ms = new MemoryStream(blob, 8, blob.Length - 8);
+            using var z = new DeflateStream(ms, CompressionMode.Decompress);
+#else
+            using var ms = new MemoryStream(blob, 6, blob.Length - 6);
+            using var z = new ZLibStream(ms, CompressionMode.Decompress);
+#endif
+            using var outMs = new MemoryStream();
+            z.CopyTo(outMs);
+            return outMs.ToArray();
+        }
+        catch (CardException) { return null; }
+        catch (InvalidDataException) { return null; }
+    }
+
+    private sealed class TokenMeta
+    {
+        public byte Class;
+        public ushort Fid;
+        public string Label, Id;
+    }
+
+    /// Every certificate / private key pair on the token, from the PKCS#15 index (same layout as TokenDriver.swift):
+    ///   8FFF = [count LE16] + count * [meta file id LE16]
+    ///   meta = [class][file id BE16][label len][label][id len][id]; class 1 = certificate, 2 = public key
+    ///   public key file = 00 05 xx [private key file BE16] ...
+    private static List<TokenCertificate> IndexedCertificates(CardSession s)
+    {
+        var result = new List<TokenCertificate>();
+        var index = ReadTokenFile(s, 0x8FFF);
+        if (index.Length < 2) return result;
+        int count = index[0] | index[1] << 8;
+        if (2 + 2 * count > index.Length) return result;
+        var metas = new List<TokenMeta>();
+        for (int i = 0; i < count; i++)
+        {
+            byte[] m;
+            try { m = ReadTokenFile(s, (ushort)(index[2 + 2 * i] | index[3 + 2 * i] << 8)); }
+            catch (CardException) { continue; }
+            if (m.Length < 5 || m[0] < 1 || m[0] > 3) continue;
+            int p = 4 + m[3];
+            if (p >= m.Length) continue;
+            var label = Encoding.UTF8.GetString(m, 4, p - 4);
+            int idLen = m[p++];
+            if (p + idLen > m.Length) continue;
+            metas.Add(new TokenMeta { Class = m[0], Fid = (ushort)(m[1] << 8 | m[2]), Label = label, Id = BitConverter.ToString(m, p, idLen) });
+        }
+        foreach (var c in metas.Where(x => x.Class == 1))
+        {
+            var pub = metas.FirstOrDefault(x => x.Class == 2 && x.Id == c.Id);
+            if (pub == null) continue;
+            var der = TokenCertificateDer(s, c.Fid);
+            if (der == null) continue;
+            byte[] pk;
+            try { pk = ReadTokenFile(s, pub.Fid); }
+            catch (CardException) { continue; }
+            if (pk.Length < 7 || pk[0] != 0x00 || pk[1] != 0x05) continue;
+            result.Add(new TokenCertificate { Label = c.Label, Der = der, KeyFile = (ushort)(pk[3] << 8 | pk[4]) });
+        }
+        return result;
     }
 
     // ---- token PIN / signing (NOT used by the UI yet; wrong PIN burns a try) ----

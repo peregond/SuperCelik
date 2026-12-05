@@ -198,6 +198,13 @@ pinBlockedMsg|A PIN zárolva van. Használja a „Feloldás PUK-kal” lehetős�
 pinInvalid|A PIN/PUK 4–8 számjegyből álljon
 pinUnblocked|A PIN feloldva és lecserélve
 signNeedCert|Nem található tanúsítvány a tokenen
+signNotQualified|A kártyáján nincs minősített aláíráshoz való tanúsítvány, ezért ez az aláírás nem lesz minősített, és nem helyettesíti a saját kezű aláírást. Ilyen tanúsítványért forduljon a MUP-hoz (Belügyminisztérium): ezután a kártyája képes lesz minősített aláírást készíteni.
+signPinWarn|A hibás PIN egy próbálkozást használ el; ha elfogynak, a token zárolódik.
+fileLabel|Fájl
+certChoose|Melyik tanúsítvánnyal írja alá?
+certSigning|Minősített aláíráshoz
+certOther|Nem minősített aláíráshoz
+signOtherCert|A kiválasztott tanúsítvány nem minősített aláírásra szolgál. A kártyán van egy másik, amely arra való.
 pinChanged|A PIN módosítva
 pinFailed|A PIN módosítása nem sikerült
 verifySignature|Aláírás ellenőrzése
@@ -393,6 +400,13 @@ pinBlockedMsg|PIN-i është i bllokuar. Përdorni „Zhblloko me PUK”.
 pinInvalid|PIN/PUK duhet të ketë 4–8 shifra
 pinUnblocked|PIN-i u zhbllokua dhe u zëvendësua
 signNeedCert|Nuk u gjet asnjë certifikatë në token
+signNotQualified|Në kartën tuaj nuk ka certifikatë për nënshkrim të kualifikuar, prandaj ky nënshkrim nuk do të jetë i kualifikuar dhe nuk e zëvendëson nënshkrimin me dorë. Për ta marrë një certifikatë të tillë, drejtohuni te MUP (Ministria e Punëve të Brendshme): pas kësaj karta juaj do të mund të bëjë nënshkrim të kualifikuar.
+signPinWarn|Një PIN i gabuar harxhon një provë; tokeni bllokohet kur nuk mbetet asnjë.
+fileLabel|Skedari
+certChoose|Me cilën certifikatë të nënshkruhet?
+certSigning|Për nënshkrim të kualifikuar
+certOther|Jo për nënshkrim të kualifikuar
+signOtherCert|Certifikata e zgjedhur nuk është për nënshkrim të kualifikuar. Në kartë ka një tjetër që është.
 pinChanged|PIN-i u ndryshua
 pinFailed|Ndryshimi i PIN-it dështoi
 verifySignature|Verifiko nënshkrimin
@@ -588,6 +602,13 @@ pinBlockedMsg|PIN je zablokovaný. Použite „Odblokovať pomocou PUK“.
 pinInvalid|PIN/PUK musí mať 4–8 číslic
 pinUnblocked|PIN bol odblokovaný a nahradený
 signNeedCert|Na tokene sa nenašiel certifikát
+signNotQualified|Na vašej karte nie je certifikát pre kvalifikovaný podpis, preto tento podpis nebude kvalifikovaný a nenahrádza vlastnoručný. O taký certifikát požiadajte MUP (ministerstvo vnútra): potom bude vaša karta môcť vytvárať kvalifikovaný podpis.
+signPinWarn|Nesprávny PIN minie jeden pokus; token sa zablokuje, keď žiadny nezostane.
+fileLabel|Súbor
+certChoose|Ktorým certifikátom podpísať?
+certSigning|Pre kvalifikovaný podpis
+certOther|Nie pre kvalifikovaný podpis
+signOtherCert|Vybraný certifikát nie je určený na kvalifikovaný podpis. Na karte je iný, ktorý naň určený je.
 pinChanged|PIN bol zmenený
 pinFailed|Zmena PIN zlyhala
 verifySignature|Overiť podpis
@@ -783,6 +804,13 @@ pinBlockedMsg|PIN-ul este blocat. Folosiți „Deblochează cu PUK”.
 pinInvalid|PIN-ul/PUK-ul trebuie să aibă 4–8 cifre
 pinUnblocked|PIN-ul a fost deblocat și înlocuit
 signNeedCert|Nu s-a găsit niciun certificat pe token
+signNotQualified|Pe cardul dvs. nu există un certificat pentru semnătură calificată, de aceea această semnătură nu va fi calificată și nu înlocuiește semnătura olografă. Pentru a obține un astfel de certificat, adresați-vă MUP (Ministerul de Interne): după aceea cardul dvs. va putea crea semnături calificate.
+signPinWarn|Un PIN greșit consumă o încercare; tokenul se blochează când nu mai rămâne niciuna.
+fileLabel|Fișier
+certChoose|Cu ce certificat semnați?
+certSigning|Pentru semnătură calificată
+certOther|Nu pentru semnătură calificată
+signOtherCert|Certificatul ales nu este destinat semnăturii calificate. Pe card există altul care este.
 pinChanged|PIN-ul a fost schimbat
 pinFailed|Schimbarea PIN-ului a eșuat
 verifySignature|Verifică semnătura
@@ -978,6 +1006,13 @@ pinBlockedMsg|PIN je blokiran. Upotrijebite „Otključaj PUK-om”.
 pinInvalid|PIN/PUK mora imati 4–8 znamenki
 pinUnblocked|PIN je otključan i zamijenjen
 signNeedCert|Na tokenu nije pronađen certifikat
+signNotQualified|Na vašoj kartici nema certifikata za kvalificirani potpis, pa ovaj potpis neće biti kvalificiran i ne zamjenjuje vlastoručni. Za takav certifikat obratite se MUP-u: nakon toga vaša će kartica moći izrađivati kvalificirani potpis.
+signPinWarn|Pogrešan PIN troši jedan pokušaj; token se zaključava kad pokušaja više nema.
+fileLabel|Datoteka
+certChoose|Kojim certifikatom potpisati?
+certSigning|Za kvalificirani potpis
+certOther|Nije za kvalificirani potpis
+signOtherCert|Odabrani certifikat nije namijenjen za kvalificirani potpis. Na kartici postoji drugi koji jest.
 pinChanged|PIN je promijenjen
 pinFailed|Promjena PIN-a nije uspjela
 verifySignature|Provjeri potpis
@@ -1173,6 +1208,13 @@ pinBlockedMsg|PIN заблоковано. Скористайтеся «Розб�
 pinInvalid|PIN/PUK має містити 4–8 цифр
 pinUnblocked|PIN розблоковано й замінено
 signNeedCert|На токені не знайдено сертифіката
+signNotQualified|На вашій картці немає сертифіката для кваліфікованого підпису, тому цей підпис не буде кваліфікованим і не замінює власноручний. Щоб отримати такий сертифікат, зверніться до МУП (МВС): після цього ваша картка зможе створювати кваліфікований підпис.
+signPinWarn|Неправильний PIN витрачає одну спробу; токен блокується, коли спроб не лишається.
+fileLabel|Файл
+certChoose|Яким сертифікатом підписати?
+certSigning|Для кваліфікованого підпису
+certOther|Не для кваліфікованого підпису
+signOtherCert|Вибраний сертифікат не призначений для кваліфікованого підпису. На картці є інший, який для нього підходить.
 pinChanged|PIN змінено
 pinFailed|Не вдалося змінити PIN
 verifySignature|Перевірити підпис
@@ -1368,6 +1410,13 @@ pinBlockedMsg|PIN заблакіраваны. Скарыстайцеся «Ра�
 pinInvalid|PIN/PUK павінен змяшчаць 4–8 лічбаў
 pinUnblocked|PIN разблакіраваны і заменены
 signNeedCert|На токене не знойдзена сертыфіката
+signNotQualified|На вашай картцы няма сертыфіката для кваліфікаванага подпісу, таму гэты подпіс не будзе кваліфікаваным і не замяняе ўласнаручны. Каб атрымаць такі сертыфікат, звярніцеся ў МУП (МУС): пасля гэтага ваша картка зможа ствараць кваліфікаваны подпіс.
+signPinWarn|Няправільны PIN расходуе адну спробу; токен блакіруецца, калі спроб не застаецца.
+fileLabel|Файл
+certChoose|Якім сертыфікатам падпісаць?
+certSigning|Для кваліфікаванага подпісу
+certOther|Не для кваліфікаванага подпісу
+signOtherCert|Выбраны сертыфікат не прызначаны для кваліфікаванага подпісу. На картцы ёсць іншы, які для яго падыходзіць.
 pinChanged|PIN зменены
 pinFailed|Не атрымалася змяніць PIN
 verifySignature|Праверыць подпіс

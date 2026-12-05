@@ -89,6 +89,11 @@
     <string name="pin_changed">PIN changed</string>
     <string name="pin_unblocked">PIN unblocked and replaced</string>
     <string name="signed_saved">Signature saved</string>
+    <string name="sign_not_qualified">Your card has no certificate for a qualified signature, so this signature will not be qualified and does not replace a handwritten one. To get such a certificate, contact MUP (the Ministry of Interior): your card will then be able to make a qualified signature.</string>
+    <string name="cert_choose">Which certificate should sign?</string>
+    <string name="cert_signing">For a qualified signature</string>
+    <string name="cert_other">Not for a qualified signature</string>
+    <string name="sign_other_cert">The selected certificate is not meant for a qualified signature. The card has another one that is.</string>
     <string name="pin_note">Reading the token does not use the PIN. Signing creates a detached CMS .p7s file that any CMS-capable tool can verify.</string>
     <string name="ok">OK</string>
     <string name="settings_theme">Theme</string>

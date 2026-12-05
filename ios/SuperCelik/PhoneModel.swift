@@ -261,9 +261,18 @@ final class PhoneModel: ObservableObject {
         }
     }
 
+    /// The certificates "Sign file" can use (no PIN needed). Wired reader only: over NFC this would pop the system
+    /// scan sheet. A failed read gives none (signing reports its own errors).
+    func signingCertificates() async -> [TokenCertificate] {
+        guard autoSource == .usb, !busy else { return [] }
+        busy = true
+        defer { busy = false }
+        return (try? await run(.usb) { try $0.readToken().certificates }) ?? []
+    }
+
     /// Detached CMS signature (.p7s, SHA-256, token key) over the given file contents. Returns the file to share, or nil
     /// (the reason is in `pinAlert`). A wrong PIN burns a card try: one attempt, never retried.
-    func signFile(data: Data, name: String, pin: String) async -> URL? {
+    func signFile(data: Data, name: String, pin: String, certificate chosen: Data? = nil) async -> URL? {
         guard Self.validPin(pin) else { pinAlert = loc.t(.pinInvalid); return nil }
         guard !busy else { return nil }
         busy = true
@@ -272,9 +281,11 @@ final class PhoneModel: ObservableObject {
         do {
             let p7s = try await run(autoSource) { card -> Data in
                 let tok = try card.readToken()
-                guard let cert = tok.certificates.first else { throw CardError.signature(noCert) }
+                // the very certificate the user saw: with another card inserted meanwhile, nothing is signed
+                guard let cert = tok.certificates.first(where: { chosen == nil || $0.der == chosen })
+                else { throw CardError.signature(noCert) }
                 return try CMSBuilder.signDetached(data: data, certDer: cert.der) { di in
-                    try card.tokenSign(pin: pin, keyFile: EidCard.defaultSignKeyFile, digestInfo: di)
+                    try card.tokenSign(pin: pin, keyFile: cert.keyFile, digestInfo: di)
                 }
             }
             let url = temporaryFile(p7s, name: name + ".p7s")

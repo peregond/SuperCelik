@@ -89,6 +89,11 @@
     <string name="pin_changed">PIN je promenjen</string>
     <string name="pin_unblocked">PIN je odblokiran i zamenjen</string>
     <string name="signed_saved">Potpis je sačuvan</string>
+    <string name="sign_not_qualified">Na vašoj kartici nema sertifikata za kvalifikovani potpis, pa ovaj potpis neće biti kvalifikovan i ne zamenjuje svojeručni. Da biste dobili takav sertifikat, obratite se MUP-u: tada će vaša kartica moći da pravi kvalifikovani potpis.</string>
+    <string name="cert_choose">Kojim sertifikatom potpisati?</string>
+    <string name="cert_signing">Za kvalifikovani potpis</string>
+    <string name="cert_other">Nije za kvalifikovani potpis</string>
+    <string name="sign_other_cert">Izabrani sertifikat nije namenjen za kvalifikovani potpis. Na kartici postoji drugi koji jeste.</string>
     <string name="pin_note">Čitanje tokena ne koristi PIN. Potpis pravi odvojeni CMS .p7s fajl koji može da proveri svaki alat sa CMS podrškom.</string>
     <string name="ok">U redu</string>
     <string name="settings_theme">Tema</string>
