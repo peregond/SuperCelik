@@ -89,6 +89,11 @@
     <string name="pin_changed">PIN-ul a fost schimbat</string>
     <string name="pin_unblocked">PIN-ul a fost deblocat și înlocuit</string>
     <string name="signed_saved">Semnătura a fost salvată</string>
+    <string name="sign_not_qualified">Pe cardul dvs. nu există un certificat pentru semnătură calificată, de aceea această semnătură nu va fi calificată și nu înlocuiește semnătura olografă. Pentru a obține un astfel de certificat, adresați-vă MUP (Ministerul de Interne): după aceea cardul dvs. va putea crea semnături calificate.</string>
+    <string name="cert_choose">Cu ce certificat semnați?</string>
+    <string name="cert_signing">Pentru semnătură calificată</string>
+    <string name="cert_other">Nu pentru semnătură calificată</string>
+    <string name="sign_other_cert">Certificatul ales nu este destinat semnăturii calificate. Pe card există altul care este.</string>
     <string name="pin_note">Citirea tokenului nu folosește PIN-ul. Semnarea creează un fișier CMS separat .p7s, verificabil de orice instrument cu suport CMS.</string>
     <string name="ok">OK</string>
     <string name="settings_theme">Temă</string>

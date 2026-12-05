@@ -89,6 +89,11 @@
     <string name="pin_changed">PIN змінено</string>
     <string name="pin_unblocked">PIN розблоковано й замінено</string>
     <string name="signed_saved">Підпис збережено</string>
+    <string name="sign_not_qualified">На вашій картці немає сертифіката для кваліфікованого підпису, тому цей підпис не буде кваліфікованим і не замінює власноручний. Щоб отримати такий сертифікат, зверніться до МУП (МВС): після цього ваша картка зможе створювати кваліфікований підпис.</string>
+    <string name="cert_choose">Яким сертифікатом підписати?</string>
+    <string name="cert_signing">Для кваліфікованого підпису</string>
+    <string name="cert_other">Не для кваліфікованого підпису</string>
+    <string name="sign_other_cert">Вибраний сертифікат не призначений для кваліфікованого підпису. На картці є інший, який для нього підходить.</string>
     <string name="pin_note">Читання токена не використовує PIN. Підписання створює окремий файл CMS .p7s, який може перевірити будь-який інструмент із підтримкою CMS.</string>
     <string name="ok">OK</string>
     <string name="settings_theme">Тема</string>

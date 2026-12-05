@@ -444,6 +444,21 @@ final class AppModel: ObservableObject {
         return alert.runModal() == .alertFirstButtonReturn ? fields.map { $0.stringValue } : nil
     }
 
+    /// Which of the card's certificates signs. Returns its index, or nil if cancelled.
+    private func askCertificate(_ certs: [TokenCertificate]) -> Int? {
+        let alert = NSAlert()
+        alert.messageText = Loc.shared.t(.certChoose)
+        alert.addButton(withTitle: Loc.shared.t(.ok))
+        alert.addButton(withTitle: Loc.shared.t(.cancel))
+        let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 300, height: 26))
+        for (i, c) in certs.enumerated() {
+            let kind = X509KeyUsage.hasNonRepudiation(der: c.der) == true ? Loc.L.certSigning : .certOther
+            popup.addItem(withTitle: "\(i + 1). \(Loc.shared.t(kind))")
+        }
+        alert.accessoryView = popup
+        return alert.runModal() == .alertFirstButtonReturn ? popup.indexOfSelectedItem : nil
+    }
+
     private static func validPin(_ p: String) -> Bool {
         (4...8).contains(p.count) && p.utf8.allSatisfy { $0 >= 0x30 && $0 <= 0x39 }
     }
@@ -486,21 +501,40 @@ final class AppModel: ObservableObject {
         let open = NSOpenPanel()
         open.canChooseDirectories = false; open.allowsMultipleSelection = false
         guard open.runModal() == .OK, let src = open.url else { return }
-        guard let v = askSecrets(title: Loc.shared.t(.signFile), message: Loc.shared.t(.pinWarn), labels: [Loc.shared.t(.currentPin)]) else { return }
+        // read the certificates first (no PIN): the user picks one if there are several, and hears before typing
+        // the PIN when it is not a signing certificate
+        guard !busy else { return }
+        busy = true
+        let probe = service, probeReader = selectedReader
+        let certs = (try? await perform { try probe.readToken(reader: probeReader).certificates }) ?? []
+        busy = false
+        var chosen: TokenCertificate? = certs.first
+        if certs.count > 1 {
+            guard let i = askCertificate(certs) else { return }
+            chosen = certs[i]
+        }
+        var note = Loc.shared.t(.signPinWarn)
+        if let chosen, X509KeyUsage.hasNonRepudiation(der: chosen.der) == false {
+            let another = certs.contains { X509KeyUsage.hasNonRepudiation(der: $0.der) == true }
+            note = Loc.shared.t(another ? .signOtherCert : .signNotQualified) + "\n\n" + note
+        }
+        guard let v = askSecrets(title: Loc.shared.t(.signFile), message: note, labels: [Loc.shared.t(.currentPin)]) else { return }
         guard Self.validPin(v[0]) else { problem = Problem(titleKey: .pinInvalid, isInfo: true); return }
         let save = NSSavePanel()
         save.nameFieldStringValue = src.lastPathComponent + ".p7s"
         guard save.runModal() == .OK, let dst = save.url else { return }
         guard !busy else { return }
         busy = true; defer { busy = false }
-        let svc = service, reader = selectedReader, pin = v[0], noCert = Loc.shared.t(.signNeedCert)
+        let svc = service, reader = selectedReader, pin = v[0], noCert = Loc.shared.t(.signNeedCert), chosenDer = chosen?.der
         do {
             let p7s: Data = try await perform {
                 let tok = try svc.readToken(reader: reader)
-                guard let cert = tok.certificates.first else { throw CardError.signature(noCert) }
+                // the very certificate the user saw: with another card inserted meanwhile, nothing is signed
+                guard let cert = tok.certificates.first(where: { chosenDer == nil || $0.der == chosenDer })
+                else { throw CardError.signature(noCert) }
                 let data = try Data(contentsOf: src)
                 return try CMSBuilder.signDetached(data: data, certDer: cert.der) { di in
-                    try svc.tokenSign(reader: reader, pin: pin, keyFile: EidCard.defaultSignKeyFile, digestInfo: di)
+                    try svc.tokenSign(reader: reader, pin: pin, keyFile: cert.keyFile, digestInfo: di)
                 }
             }
             try p7s.write(to: dst)

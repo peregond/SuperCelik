@@ -48,6 +48,7 @@ public sealed class TokenCertificate
 {
     public string Label = "";
     public byte[] Der;
+    public ushort KeyFile = 0x6005;      // card file of its private key
     public string Subject = "", Issuer = "";
     public DateTime NotBefore, NotAfter;
     public bool ChainTrusted;

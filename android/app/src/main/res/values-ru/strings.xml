@@ -89,6 +89,11 @@
     <string name="pin_changed">PIN изменён</string>
     <string name="pin_unblocked">PIN разблокирован и заменён новым</string>
     <string name="signed_saved">Подпись сохранена</string>
+    <string name="sign_not_qualified">На вашей карте нет сертификата для квалифицированной подписи, поэтому эта подпись не будет квалифицированной и не заменит собственноручную. Чтобы получить такой сертификат, обратитесь в МУП: после этого ваша карта сможет делать квалифицированную подпись.</string>
+    <string name="cert_choose">Каким сертификатом подписать?</string>
+    <string name="cert_signing">Для квалифицированной подписи</string>
+    <string name="cert_other">Не для квалифицированной подписи</string>
+    <string name="sign_other_cert">Выбранный сертификат не предназначен для квалифицированной подписи. На карте есть другой, который для неё подходит.</string>
     <string name="pin_note">Чтение токена не использует PIN. Подпись создаёт отдельный файл .p7s (CMS, отсоединённая), проверяемый любой программой с поддержкой CMS.</string>
     <string name="ok">ОК</string>
     <string name="settings_theme">Тема</string>

@@ -96,6 +96,13 @@ object CardCrypto {
             signDigestInfo(SHA256_PREFIX + MessageDigest.getInstance("SHA-256").digest(buf.toByteArray()))
     }
 
+    /**
+     * True when the certificate parses and its key usage lacks Non-Repudiation, the mark of a signing certificate
+     * (a sign-in certificate lacks it), so a signature made with it is not a qualified one.
+     */
+    fun lacksNonRepudiation(der: ByteArray): Boolean =
+        runCatching { parseCert(der).keyUsage?.getOrNull(1) != true }.getOrDefault(false)
+
     /** Detached CMS (.p7s) over `data`, signed by the token key. */
     fun signDetached(data: ByteArray, certDer: ByteArray, signDigestInfo: (ByteArray) -> ByteArray): ByteArray {
         val holder = X509CertificateHolder(certDer)

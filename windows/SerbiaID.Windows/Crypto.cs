@@ -115,6 +115,18 @@ internal static class Crypto
         catch (Exception e) { c.ChainError = e.Message; }
     }
 
+    /// True when the certificate parses and its key usage lacks Non-Repudiation, the mark of a signing certificate
+    /// (a sign-in certificate lacks it), so a signature made with it is not a qualified one.
+    public static bool LacksNonRepudiation(byte[] der)
+    {
+        try
+        {
+            var usage = new X509Certificate2(der).Extensions.OfType<X509KeyUsageExtension>().FirstOrDefault();
+            return usage == null || (usage.KeyUsages & X509KeyUsageFlags.NonRepudiation) == 0;
+        }
+        catch (CryptographicException) { return false; }
+    }
+
 #if LEGACY
     /// Detached CMS (.p7s) over `data`, signed by the token key. `signDigestInfo` performs the card operation.
     public static byte[] SignDetachedCms(byte[] data, byte[] certDer, Func<byte[], byte[]> signDigestInfo) =>

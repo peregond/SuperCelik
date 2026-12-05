@@ -217,6 +217,44 @@ final class EidCard {
         guard r.sw == 0x9000 else { throw CardError.unsupportedForCard }
     }
 
+    private func tokenCertificateDer(fid: UInt16) -> Data? {
+        guard let blob = try? readTokenFile(fid: fid), blob.count > 8 else { return nil }
+        return TokenCodec.inflate(Data(blob.dropFirst(6)))
+    }
+
+    /// Every certificate / private key pair on the token, from the PKCS#15 index (same layout as TokenDriver.swift):
+    ///   8FFF = [count LE16] + count * [meta file id LE16]
+    ///   meta = [class][file id BE16][label len][label][id len][id]; class 1 = certificate, 2 = public key
+    ///   public key file = 00 05 xx <private key file BE16> ...
+    private func indexedCertificates() throws -> [TokenCertificate] {
+        let index = [UInt8](try readTokenFile(fid: 0x8FFF))
+        guard index.count >= 2 else { return [] }
+        let count = Int(index[0]) | Int(index[1]) << 8
+        guard 2 + 2 * count <= index.count else { return [] }
+        var metas: [(cls: UInt8, fid: UInt16, label: String, id: [UInt8])] = []
+        for i in 0..<count {
+            let fid = UInt16(index[2 + 2 * i]) | UInt16(index[3 + 2 * i]) << 8
+            guard let file = try? readTokenFile(fid: fid) else { continue }
+            let m = [UInt8](file)
+            guard m.count >= 5, (1...3).contains(m[0]) else { continue }
+            var p = 4 + Int(m[3])
+            guard p < m.count else { continue }
+            let label = String(decoding: m[4..<p], as: UTF8.self)
+            let idLen = Int(m[p]); p += 1
+            guard p + idLen <= m.count else { continue }
+            metas.append((m[0], UInt16(m[1]) << 8 | UInt16(m[2]), label, Array(m[p..<(p + idLen)])))
+        }
+        var result: [TokenCertificate] = []
+        for c in metas where c.cls == 1 {
+            guard let pub = metas.first(where: { $0.cls == 2 && $0.id == c.id }),
+                  let der = tokenCertificateDer(fid: c.fid), let file = try? readTokenFile(fid: pub.fid) else { continue }
+            let pk = [UInt8](file)
+            guard pk.count >= 7, pk[0] == 0x00, pk[1] == 0x05 else { continue }
+            result.append(TokenCertificate(label: c.label, der: der, keyFile: UInt16(pk[3]) << 8 | UInt16(pk[4])))
+        }
+        return result
+    }
+
     func readToken() throws -> TokenInfo {
         try selectTokenApplet()
         var info = TokenInfo()
@@ -225,8 +263,8 @@ final class EidCard {
             info.tokenSerial = (String(data: d.dropFirst(32).prefix { $0 >= 0x20 && $0 < 0x7F }, encoding: .utf8) ?? "")
                 .trimmingCharacters(in: .whitespaces)
         }
-        if let blob = try? readTokenFile(fid: 0x7102), blob.count > 8,
-           let der = TokenCodec.inflate(Data(blob.dropFirst(6))) {
+        info.certificates = (try? indexedCertificates()) ?? []
+        if info.certificates.isEmpty, let der = tokenCertificateDer(fid: 0x7102) {
             var label = ""
             if let l = try? readTokenFile(fid: 0x8007), l.count > 4 {
                 let len = Int(l[3])
@@ -234,6 +272,9 @@ final class EidCard {
             }
             info.certificates.append(TokenCertificate(label: label, der: der))
         }
+        // signing certificates first: the first one is what "Sign file" offers by default
+        let signing = info.certificates.filter { X509KeyUsage.hasNonRepudiation(der: $0.der) == true }
+        info.certificates = signing + info.certificates.filter { X509KeyUsage.hasNonRepudiation(der: $0.der) != true }
         return info
     }
 

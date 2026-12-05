@@ -89,6 +89,11 @@
     <string name="pin_changed">A PIN módosítva</string>
     <string name="pin_unblocked">A PIN feloldva és lecserélve</string>
     <string name="signed_saved">Aláírás mentve</string>
+    <string name="sign_not_qualified">A kártyáján nincs minősített aláíráshoz való tanúsítvány, ezért ez az aláírás nem lesz minősített, és nem helyettesíti a saját kezű aláírást. Ilyen tanúsítványért forduljon a MUP-hoz (Belügyminisztérium): ezután a kártyája képes lesz minősített aláírást készíteni.</string>
+    <string name="cert_choose">Melyik tanúsítvánnyal írja alá?</string>
+    <string name="cert_signing">Minősített aláíráshoz</string>
+    <string name="cert_other">Nem minősített aláíráshoz</string>
+    <string name="sign_other_cert">A kiválasztott tanúsítvány nem minősített aláírásra szolgál. A kártyán van egy másik, amely arra való.</string>
     <string name="pin_note">A token olvasása nem használ PIN-kódot. Az aláírás különálló CMS .p7s fájlt hoz létre, amelyet bármely CMS-képes eszköz ellenőrizni tud.</string>
     <string name="ok">OK</string>
     <string name="settings_theme">Téma</string>

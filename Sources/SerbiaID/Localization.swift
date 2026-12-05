@@ -121,7 +121,7 @@ final class Loc: ObservableObject {
         case menuCard
         case firefoxOff, firefoxFix, firefoxLater, firefoxDone, firefoxFail
         case loginHint, loginCheckRun, chkExtOk, chkExtNo, chkAttachedOk, chkAttachedNo, chkFfOk, chkFfOff, stepRepair, repairBtn, stepFirefox
-        case driverStuck, pinStepOld, pinStepPuk, pinStepNew, pinStepConfirm, unblockPin, pukLabel, signFile, signedSaved, fileTooLarge, fileUnreadable, pinWarn, pinWrongMsg, pinBlockedMsg, pinInvalid, pinUnblocked, signNeedCert, loginEuprava, loginEupravaNote, loginNoDriver, loginCheckTitle, loginCheckOk, loginCheckMissing, loginCheckNoCard, loginCheckBtn
+        case driverStuck, pinStepOld, pinStepPuk, pinStepNew, pinStepConfirm, unblockPin, pukLabel, signFile, signedSaved, fileTooLarge, fileUnreadable, pinWarn, pinWrongMsg, pinBlockedMsg, pinInvalid, pinUnblocked, signNeedCert, signNotQualified, signPinWarn, fileLabel, certChoose, certSigning, certOther, signOtherCert, loginEuprava, loginEupravaNote, loginNoDriver, loginCheckTitle, loginCheckOk, loginCheckMissing, loginCheckNoCard, loginCheckBtn
         // iOS (NFC)
         case statusReading, emptyNoReaderT, emptyNoReaderH, emptyNoCardT, emptyNoCardH, emptyReadyT, emptyReadyH, demoData, demoHint, tabCardShort, tabTokenShort, readCardAuto, hintAuto, viewPdf, photo, scanUsb, usbNoReaderT, usbNoReaderH, hintUsb, scanCard, nfcPrompt, nfcReading, nfcDone, sharePdf, hintNfc, aboutTextIOS
         case nfcUnavailableT, nfcUnavailableH, nfcNoCardT, nfcNoCardH, nfcLostT, nfcLostH
@@ -312,6 +312,13 @@ final class Loc: ObservableObject {
         .pinInvalid: [.ru: "PIN/PUK должен состоять из 4–8 цифр", .en: "PIN/PUK must be 4–8 digits", .sr: "PIN/PUK mora imati 4–8 cifara"],
         .pinUnblocked: [.ru: "PIN разблокирован и заменён новым", .en: "PIN unblocked and replaced", .sr: "PIN je odblokiran i zamenjen"],
         .signNeedCert: [.ru: "На токене не найден сертификат", .en: "No certificate found on the token", .sr: "Na tokenu nije pronađen sertifikat"],
+        .signNotQualified: [.ru: "На вашей карте нет сертификата для квалифицированной подписи, поэтому эта подпись не будет квалифицированной и не заменит собственноручную. Чтобы получить такой сертификат, обратитесь в МУП: после этого ваша карта сможет делать квалифицированную подпись.", .en: "Your card has no certificate for a qualified signature, so this signature will not be qualified and does not replace a handwritten one. To get such a certificate, contact MUP (the Ministry of Interior): your card will then be able to make a qualified signature.", .sr: "Na vašoj kartici nema sertifikata za kvalifikovani potpis, pa ovaj potpis neće biti kvalifikovan i ne zamenjuje svojeručni. Da biste dobili takav sertifikat, obratite se MUP-u: tada će vaša kartica moći da pravi kvalifikovani potpis."],
+        .signPinWarn: [.ru: "Неверный PIN тратит попытку; после исчерпания токен блокируется.", .en: "A wrong PIN uses up one try; the token locks when none are left.", .sr: "Pogrešan PIN troši pokušaj; token se zaključava kad ih nestane."],
+        .fileLabel: [.ru: "Файл", .en: "File", .sr: "Fajl"],
+        .certChoose: [.ru: "Каким сертификатом подписать?", .en: "Which certificate should sign?", .sr: "Kojim sertifikatom potpisati?"],
+        .certSigning: [.ru: "Для квалифицированной подписи", .en: "For a qualified signature", .sr: "Za kvalifikovani potpis"],
+        .certOther: [.ru: "Не для квалифицированной подписи", .en: "Not for a qualified signature", .sr: "Nije za kvalifikovani potpis"],
+        .signOtherCert: [.ru: "Выбранный сертификат не предназначен для квалифицированной подписи. На карте есть другой, который для неё подходит.", .en: "The selected certificate is not meant for a qualified signature. The card has another one that is.", .sr: "Izabrani sertifikat nije namenjen za kvalifikovani potpis. Na kartici postoji drugi koji jeste."],
         .pinChanged: [.ru: "PIN изменён", .en: "PIN changed", .sr: "PIN je promenjen"],
         .pinFailed: [.ru: "Не удалось сменить PIN", .en: "PIN change failed", .sr: "Promena PIN-a nije uspela"],
         .verifySignature: [.ru: "Проверить подпись", .en: "Verify signature", .sr: "Proveri potpis"],

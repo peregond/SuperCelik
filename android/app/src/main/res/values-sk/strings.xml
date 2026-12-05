@@ -89,6 +89,11 @@
     <string name="pin_changed">PIN bol zmenený</string>
     <string name="pin_unblocked">PIN bol odblokovaný a nahradený</string>
     <string name="signed_saved">Podpis bol uložený</string>
+    <string name="sign_not_qualified">Na vašej karte nie je certifikát pre kvalifikovaný podpis, preto tento podpis nebude kvalifikovaný a nenahrádza vlastnoručný. O taký certifikát požiadajte MUP (ministerstvo vnútra): potom bude vaša karta môcť vytvárať kvalifikovaný podpis.</string>
+    <string name="cert_choose">Ktorým certifikátom podpísať?</string>
+    <string name="cert_signing">Pre kvalifikovaný podpis</string>
+    <string name="cert_other">Nie pre kvalifikovaný podpis</string>
+    <string name="sign_other_cert">Vybraný certifikát nie je určený na kvalifikovaný podpis. Na karte je iný, ktorý naň určený je.</string>
     <string name="pin_note">Čítanie tokenu nepoužíva PIN. Podpisovanie vytvorí samostatný súbor CMS .p7s, ktorý overí ľubovoľný nástroj podporujúci CMS.</string>
     <string name="ok">OK</string>
     <string name="settings_theme">Motív</string>

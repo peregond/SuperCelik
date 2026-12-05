@@ -122,6 +122,22 @@ enum X509Dates {
     }
 }
 
+// MARK: - Certificate key usage
+
+enum X509KeyUsage {
+    /// Whether the certificate's key usage has Non-Repudiation, the mark of a signing certificate (a sign-in
+    /// certificate lacks it). nil = the certificate cannot be parsed.
+    static func hasNonRepudiation(der: Data) -> Bool? {
+        guard let cert = try? Asn1Node.parse(der), let tbs = cert.children.first, tbs.tag == 0x30 else { return nil }
+        // [3] extensions -> SEQUENCE OF { oid, critical?, OCTET STRING { BIT STRING } }
+        let extensions = tbs.children.first(where: { $0.tag == 0xA3 })?.children.first?.children ?? []
+        guard let usage = extensions.first(where: { $0.children.first?.oid == "2.5.29.15" })?.children.last,
+              let bits = try? Asn1Node.parse(usage.octets), bits.tag == 0x03 else { return false }
+        let b = [UInt8](bits.content)       // unused-bit count, then the bits; bit 1 = Non-Repudiation
+        return b.count > 1 && b[1] & 0x40 != 0
+    }
+}
+
 // MARK: - CMS SignedData verification without CMSDecoder (used on iOS)
 
 enum CMSVerifier {

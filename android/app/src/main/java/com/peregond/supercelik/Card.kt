@@ -38,7 +38,7 @@ data class PersonalData(
     val apartment: String = "", val addressDate: String = "", val addressLabel: String = "",
 )
 
-class TokenCert(val label: String, val der: ByteArray)
+class TokenCert(val label: String, val der: ByteArray, val keyFile: Int = 0x6005)
 class TokenData(val label: String, val serial: String, val certs: List<TokenCert>)
 
 /** A certificate on the token and the card file of its private key (for TLS client sign-in). */
@@ -198,7 +198,8 @@ class EidCard(private val transport: CardTransport) {
             }
         }
         val certs = ArrayList<TokenCert>()
-        runCatching {
+        runCatching { pairsFromIndex() }.getOrNull()?.forEach { certs.add(TokenCert(it.label, it.certDer, it.keyFile)) }
+        if (certs.isEmpty()) runCatching {
             val der = inflateCert(readTokenFile(0x7102))
             if (der != null) {
                 var certLabel = ""
@@ -209,6 +210,8 @@ class EidCard(private val transport: CardTransport) {
                 certs.add(TokenCert(certLabel, der))
             }
         }
+        // signing certificates first: the first one is what "Sign file" offers by default
+        certs.sortBy { if (CardCrypto.lacksNonRepudiation(it.der)) 1 else 0 }
         return TokenData(label, serial, certs)
     }
 

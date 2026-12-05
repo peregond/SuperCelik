@@ -160,10 +160,11 @@ class CardViewModel(app: Application) : AndroidViewModel(app) {
     }, context)
 
     /** Signs `data` with the token key and writes a detached CMS (.p7s) to `out`. Needs the token certificate. */
-    fun signFile(data: ByteArray, pin: String, out: Uri, context: Context) = begin({ card ->
-        val cert = (_token.value ?: card.readToken()).certs.firstOrNull()
+    fun signFile(data: ByteArray, pin: String, out: Uri, context: Context, chosen: TokenCert? = null) = begin({ card ->
+        // the very certificate the user saw: with another card inserted meanwhile, nothing is signed
+        val cert = card.readToken().certs.firstOrNull { chosen == null || it.der.contentEquals(chosen.der) }
             ?: throw CardException(CardException.Kind.Other, "no certificate")
-        val p7s = CardCrypto.signDetached(data, cert.der) { di -> card.sign(pin, di) }
+        val p7s = CardCrypto.signDetached(data, cert.der) { di -> card.sign(pin, di, cert.keyFile) }
         getApplication<Application>().contentResolver.openOutputStream(out)?.use { it.write(p7s) }
         _message.value = Msg(R.string.signed_saved, error = false)
     }, context)
