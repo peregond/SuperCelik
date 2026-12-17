@@ -397,20 +397,20 @@ final class RegistrationCard {
     func readEF(_ fid: UInt16) throws -> [UInt8] {
         let selected = try selectFile(fid)
         guard let fcp = selected.fcp else { throw CardError.pcsc(Int32(selected.sw), "Select file") }
-        var size = Self.fcpSize(fcp)
-        var o: [UInt8] = []
-        if size == 0 {
-            let head = try transmit(Self.apdu(0xB0, 0, 0, le: UInt8(Self.headerLength)))
-            if head.sw != 0x9000 && head.sw >> 8 != 0x62 { throw CardError.pcsc(Int32(head.sw), "Read binary") }
-            o = head.data
-            size = Self.declaredLength(o)
-        }
-        let limit = size > 0 ? size : 4096
+        // Some cards report the file's allocated capacity in FCP tag 81, not its used length.
+        // Read the BER header first and use its declared length when available.
+        let capacity = Self.fcpSize(fcp)
+        let head = try transmit(Self.apdu(0xB0, 0, 0, le: UInt8(Self.headerLength)))
+        if head.sw != 0x9000 && head.sw >> 8 != 0x62 { throw CardError.pcsc(Int32(head.sw), "Read binary") }
+        var o = head.data
+        let declaredSize = Self.declaredLength(o)
+        let limit = declaredSize > 0 ? declaredSize : (capacity > 0 ? min(capacity, 8192) : 4096)
         while o.count < limit {
             let n = min(0xE0, limit - o.count)
             let r = try transmit(Self.apdu(0xB0, UInt8(o.count >> 8), UInt8(o.count & 0xFF), le: UInt8(n)))
             if r.sw != 0x9000 && r.sw >> 8 != 0x62 {
-                if size > 0 || o.isEmpty { throw CardError.pcsc(Int32(r.sw), "Read binary") }
+                // If no BER length was available, 6B00 after returned bytes is the card's EOF.
+                if declaredSize > 0 || o.isEmpty || r.sw != 0x6B00 { throw CardError.pcsc(Int32(r.sw), "Read binary") }
                 break
             }
             o += r.data
